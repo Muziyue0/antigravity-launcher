@@ -26,6 +26,8 @@ public static class AgentRuntime {
     public static bool IsHost,IsFrontend;static JavaScriptSerializer json {get{return new JavaScriptSerializer{MaxJsonLength=2*1024*1024};}}
     public static string Identity {get{string seed=WindowsIdentity.GetCurrent().User.Value+"|"+Path.GetFullPath(Util.StoreRoot).ToUpperInvariant();using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(seed))).Replace("-","").Substring(0,24);}}
     public static string PipeName {get{return @"LOCAL\AgyConnection-v2-"+Identity;}}
+    public static EventWaitHandle ShutdownSignal(){return new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\AgyAgentStopped-"+Identity);}
+    public static RegisteredWaitHandle WatchShutdown(MainForm form,WaitHandle signal){return ThreadPool.RegisterWaitForSingleObject(signal,(a,b)=>{try{if(!form.IsDisposed)form.BeginInvoke(new Action(()=>form.CloseAfterBackendExit()));}catch{}},null,Timeout.Infinite,true);}
     [DllImport("advapi32.dll",SetLastError=true)]static extern bool GetTokenInformation(IntPtr token,int kind,IntPtr buffer,int size,out int required);
     public static SecurityIdentifier ContainerSid(){int size;GetTokenInformation(WindowsIdentity.GetCurrent().Token,31,IntPtr.Zero,0,out size);if(size< IntPtr.Size)return null;var buffer=Marshal.AllocHGlobal(size);try{if(!GetTokenInformation(WindowsIdentity.GetCurrent().Token,31,buffer,size,out size))return null;var sid=Marshal.ReadIntPtr(buffer);return sid==IntPtr.Zero?null:new SecurityIdentifier(sid);}finally{Marshal.FreeHGlobal(buffer);}}
     public static PipeSecurity Security(){var security=new PipeSecurity();security.SetAccessRuleProtection(true,false);security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,PipeAccessRights.FullControl,AccessControlType.Allow));security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid,null),PipeAccessRights.FullControl,AccessControlType.Allow));var container=ContainerSid();if(container!=null)security.AddAccessRule(new PipeAccessRule(container,PipeAccessRights.ReadWrite|PipeAccessRights.CreateNewInstance|PipeAccessRights.Synchronize,AccessControlType.Allow));return security;}
@@ -68,9 +70,10 @@ public static class AgentRuntime {
             bool created;using(var single=new Mutex(true,@"Local\AgyDashboard-"+Identity,out created)){
                 string name=@"Local\AgyDashboardShow-"+Identity;
                 if(!created){using(var signal=EventWaitHandle.OpenExisting(name))signal.Set();return 0;}
-                IsFrontend=true;using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,name))using(var form=new MainForm()){
+                IsFrontend=true;using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,name))using(var stopped=ShutdownSignal())using(var form=new MainForm()){
                     var handle=form.Handle;if(args.Contains("--configure"))form.Shown+=async(a,b)=>await form.SendFrontend("reload");var wait=ThreadPool.RegisterWaitForSingleObject(signal,(a,b)=>{try{form.BeginInvoke(new Action(()=>form.RestoreFromTray()));}catch{}},null,Timeout.Infinite,false);
-                    try{Application.Run(form);}finally{wait.Unregister(null);}
+                    var shutdownWait=WatchShutdown(form,stopped);
+                    try{Application.Run(form);}finally{wait.Unregister(null);shutdownWait.Unregister(null);}
                 }
             }return 0;
         }catch{MessageBox.Show("连接后台未能启动。请打开现有托盘面板查看状态，或保存工作后退出旧版再重试。未修改系统代理。","Antigravity 连接助手");return 1;}
@@ -78,11 +81,12 @@ public static class AgentRuntime {
     public static int RunHost(){
         bool created;using(var single=new Mutex(true,@"Local\AgyAgent-"+Identity,out created)){
             if(!created)return 0;IsHost=true;Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-            using(var stop=new CancellationTokenSource())using(var form=new MainForm()){
+            using(var stopped=ShutdownSignal())using(var stop=new CancellationTokenSource())using(var form=new MainForm()){
+                stopped.Reset();
                 var handle=form.Handle;Task server=Task.Run(()=>Serve(form,stop.Token));
                 if(Environment.GetEnvironmentVariable("AGY_AGENT_FIXTURE")=="1")server.ContinueWith(t=>File.WriteAllText(Path.Combine(Util.ReportRoot,"agent-server-error.json"),new JavaScriptSerializer().Serialize(new {type=t.Exception.GetBaseException().GetType().Name,trace=t.Exception.GetBaseException().StackTrace})),TaskContinuationOptions.OnlyOnFaulted);
                 form.BeginInvoke(new Action(()=>form.AgentReady()));
-                try{Application.Run(form);}finally{stop.Cancel();try{server.Wait(1500);}catch{}}
+                try{Application.Run(form);}finally{stopped.Set();stop.Cancel();try{server.Wait(1500);}catch{}}
             }return 0;
         }
     }
@@ -147,6 +151,7 @@ public sealed partial class MainForm {
         FormClosed+=(a,b)=>{frontendTimer.Stop();frontendTimer.Dispose();};
     }
     void StopFrontend(){frontendTimer.Stop();}
+    internal void CloseAfterBackendExit(){if(!AgentRuntime.IsFrontend||IsDisposed)return;exitRequested=true;Hide();StopFrontend();Close();}
     async Task PollFrontend(){
         if(frontendPolling||IsDisposed||(!Visible&&!preferencesDirty))return;frontendPolling=true;
         try{

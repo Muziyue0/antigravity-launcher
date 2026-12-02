@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 namespace AgyLauncher {
 public static class AgentChecks {
+    public static int PersistentFrontendFixture(){AgentRuntime.IsFrontend=true;Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);using(var stopped=AgentRuntime.ShutdownSignal())using(var form=new MainForm()){var handle=form.Handle;var wait=AgentRuntime.WatchShutdown(form,stopped);form.Shown+=(a,b)=>form.HideToTray();try{Application.Run(form);}finally{wait.Unregister(null);}return 0;}}
     public static int FrontendFixture(){AgentRuntime.IsFrontend=true;Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);using(var form=new MainForm())using(var timer=new System.Windows.Forms.Timer{Interval=800}){timer.Tick+=(a,b)=>Application.Exit();timer.Start();Application.Run(form);}return 0;}
     public static async Task<int> Run(){
         Environment.SetEnvironmentVariable("AGY_AGENT_FIXTURE","1");var tests=new Dictionary<string,bool>();
@@ -37,7 +38,12 @@ public static class AgentChecks {
                 // A disposable frontend pipe disconnect must never terminate the owner of the proxy.
                 using(var client=new NamedPipeClientStream(".",AgentRuntime.PipeName,PipeDirection.InOut,PipeOptions.Asynchronous)){await client.ConnectAsync(1000);}
                 var after=await AgentRuntime.Send(new AgentCommand{Kind="snapshot"});tests["frontendDisconnectKeepsBackgroundAlive"]=after.Ok&&!host.HasExited;
-                await AgentRuntime.Send(new AgentCommand{Kind="fixture-exit"});await Task.Run(()=>host.WaitForExit(10000));tests["idleBackgroundExitsNormally"]=host.HasExited;
+                using(var hidden=Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--persistent-frontend-fixture"){UseShellExecute=false,CreateNoWindow=true})){
+                    job.Add(hidden);await Task.Delay(900);tests["hiddenDashboardRemainsWhileBackendAlive"]=!hidden.HasExited;
+                    bool upgradeBlocked=false;try{using(var lease=UpgradeGuard.Enter(Util.StoreRoot)){} }catch(InvalidOperationException){upgradeBlocked=true;}tests["upgradeDoesNotStopActiveBackground"]=upgradeBlocked&&!host.HasExited&&!hidden.HasExited;
+                    await AgentRuntime.Send(new AgentCommand{Kind="fixture-exit"});await Task.Run(()=>host.WaitForExit(10000));tests["idleBackgroundExitsNormally"]=host.HasExited;
+                    await Task.Run(()=>hidden.WaitForExit(5000));tests["backgroundExitClosesHiddenDashboard"]=hidden.HasExited;
+                }
             }
         }
         File.WriteAllText(Path.Combine(Util.ReportRoot,"agent-test.json"),Util.Json.Serialize(tests));return tests.Values.All(x=>x)?0:1;

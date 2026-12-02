@@ -410,7 +410,7 @@ public sealed partial class MainForm : Form {
         preview=trayPreview;
         Directory.CreateDirectory(Util.LogsRoot);logPath=Path.Combine(Util.LogsRoot,preview?"ui-test.log":"progress.log");
         settings=Util.LoadSettings();state=Util.LoadState();
-        Text="Antigravity 代理启动器 v2.0.0-beta.2";Size=new Size(840,620);MinimumSize=new Size(740,560);
+        Text="Antigravity 代理启动器 v2.0.0-beta.3";Size=new Size(840,620);MinimumSize=new Size(740,560);
         Font=new Font("Microsoft YaHei UI",10);StartPosition=FormStartPosition.CenterScreen;
         status.Text="每次启动重新验证；真实模型测试会消耗少量额度。";status.SetBounds(18,15,780,40);status.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;
         nodeInfo.Text="当前节点：尚未检测";nodeInfo.SetBounds(18,57,590,22);nodeInfo.AutoEllipsis=true;nodeInfo.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;Controls.Add(nodeInfo);
@@ -451,7 +451,7 @@ public sealed partial class MainForm : Form {
             Cleanup();
         };
         FormClosed+=(a,b)=>{tray.Visible=false;tray.Dispose();trayMenu.Dispose();if(applicationIcon!=null)applicationIcon.Dispose();};
-        Write("启动器 v2.0.0-beta.2 已就绪。仅使用独立代理，不修改 Clash 节点、系统代理、TUN 或订阅。每批最大候选数："+settings.MaxAttempts+"。");
+        Write("启动器 v2.0.0-beta.3 已就绪。仅使用独立代理，不修改 Clash 节点、系统代理、TUN 或订阅。每批最大候选数："+settings.MaxAttempts+"。");
         if(!preview&&!AgentRuntime.IsFrontend&&settings.CreateDesktopShortcut){try{Util.InstallDesktopShortcut();Write("桌面快捷方式已安装或已存在。");}catch{Write("桌面快捷方式未安装：当前进程无写入权限或存在同名备份冲突。可从本目录直接启动。");}}
         Write("Google 条款页只代表未登录网页的地区识别，不等同于账号归属；真实模型请求才是最终检测。");
         if(preview){Text+="（托盘预览）";start.Enabled=false;login.Enabled=false;model.Enabled=false;resetRound.Enabled=false;parallelChoice.Enabled=false;Write("托盘界面测试模式：不会启动客户端、检测节点或更改桌面快捷方式。");}
@@ -592,6 +592,7 @@ public static class Program {
         try{
         if(args.Contains("--agent-test"))return AgentChecks.Run().GetAwaiter().GetResult();
         if(args.Contains("--ux-test"))return SmoothChecks.Run();
+        if(args.Contains("--upgrade-test"))return UpgradeChecks.Run();
         if(args.Contains("--dashboard-test"))return DashboardChecks.Run().GetAwaiter().GetResult();
         if(args.Contains("--dashboard-network-test"))return DashboardChecks.Network().GetAwaiter().GetResult();
         if(args.Contains("--dashboard-integration-test"))return DashboardChecks.Integration().GetAwaiter().GetResult();
@@ -613,6 +614,7 @@ public static class Program {
         if(args.Contains("--lifecycle-test"))return LifecycleTest().GetAwaiter().GetResult();
         }catch(Exception e){File.WriteAllText(Path.Combine(Util.ReportRoot,"test-runner-error.json"),Util.Json.Serialize(new {type=e.GetType().Name,baseType=e.GetBaseException().GetType().Name,trace=e.GetBaseException().StackTrace}));return 1;}
         if(args.Contains("--frontend-fixture")&&Environment.GetEnvironmentVariable("AGY_AGENT_FIXTURE")=="1")return AgentChecks.FrontendFixture();
+        if(args.Contains("--persistent-frontend-fixture")&&Environment.GetEnvironmentVariable("AGY_AGENT_FIXTURE")=="1")return AgentChecks.PersistentFrontendFixture();
         if(args.Contains("--agent"))return AgentRuntime.RunHost();
         bool preview=args.Contains("--tray-preview");
         if(!preview)return AgentRuntime.RunEntry(args);bool wantLaunch=!preview&&!args.Contains("--show");string suffix=preview?"-Preview":"";

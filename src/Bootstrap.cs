@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 namespace AgyLauncher {
 public static class Bootstrap {
-    public const string Version="2.0.0-beta.2";
+    public const string Version="2.0.0-beta.3";
     public static string StoreRoot(string installRoot){
         string configured=Environment.GetEnvironmentVariable("AGY_LAUNCHER_DATA");
         if(!String.IsNullOrWhiteSpace(configured)){

@@ -2,7 +2,7 @@
 
 为 Windows 上的 Google Antigravity 提供代理检测、验证启动与运行中连接恢复。
 
-**社区项目，与 Google、Antigravity 或 Clash/Mihomo 无官方关联。当前版本：`v2.0.0-beta.2`，供测试使用。** 工具无法更改 Google 的地区政策、账号资格或额度，不能保证任意节点或全部模型可用。
+**社区项目，与 Google、Antigravity 或 Clash/Mihomo 无官方关联。当前版本：`v2.0.0-beta.3`，供测试使用。** 工具无法更改 Google 的地区政策、账号资格或额度，不能保证任意节点或全部模型可用。
 
 ## 本版体验更新
 
