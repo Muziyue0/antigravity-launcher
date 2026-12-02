@@ -93,14 +93,14 @@ public sealed partial class MainForm {
         trayMenu.Items.Add("使用中报错：验证备用并重连",null,(a,b)=>{RestoreFromTray();recoverLive.PerformClick();});
         FormClosed+=(a,b)=>{guardTimer.Stop();guardTimer.Dispose();};
     }
-    void StartRuntimeRecovery(){recoverLive.Enabled=true;model.Enabled=true;if(periodic.Checked)guardTimer.Start();}
+    void StartRuntimeRecovery(){recoverLive.Enabled=true;model.Enabled=true;DashboardButtons(!dashboardBusy);if(periodic.Checked)guardTimer.Start();}
     async Task StopRuntimeRecovery(){
         guardTimer.Stop();recoverLive.Enabled=false;
         if(recoveryStop!=null)recoveryStop.Cancel();
         try{await recoveryTask;}catch{}
     }
     Task BeginRecovery(bool manual){
-        if(recovering||!desktop||proxy==null||cts==null||cts.IsCancellationRequested)return Task.FromResult(0);
+        if(recovering||dashboardBusy||!desktop||proxy==null||cts==null||cts.IsCancellationRequested)return Task.FromResult(0);
         recovering=true;recoveryManual=manual;recoverLive.Enabled=false;cancel.Enabled=true;cancel.Text="取消备用检测";
         recoveryStop=CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
         recoveryTask=RecoverLive(manual,recoveryStop.Token);return recoveryTask;
@@ -130,9 +130,10 @@ public sealed partial class MainForm {
             }
             var nodes=(await live.Nodes(ct)).Where(n=>n!=previous).ToList();
             var preferred=Util.LastSuccessful(state);if(nodes.Remove(preferred))nodes.Insert(0,preferred);
-            var batch=nodes.Take(6).ToList();
+            nodes=history.Order(activeHistorySource,nodes,probe.Model);
+            var batch=nodes.Take((int)candidateChoice.Value).ToList();
             if(batch.Count==0){Write("没有可用的备用候选；未切换、未修复。");return;}
-            var race=await NodeRace.Run(batch,3,(name,stop)=>NodeProbe.Check(probe,name,progress,metrics,stop),null,ct);losers=race.Cleanup;
+            var race=await NodeRace.Run(batch,(int)parallelChoice.Value,(name,stop)=>NodeProbe.Check(probe,name,progress,metrics,stop),null,ct);losers=race.Cleanup;
             winner=race.Winner;
             if(winner==null){Write(race.Fatal==null?"备用候选均未验证通过；保留原节点，未修复。":Util.Explain(race.Fatal.Category));if(race.Fatal!=null)periodic.Checked=false;return;}
             ct.ThrowIfCancellationRequested();
@@ -151,7 +152,7 @@ public sealed partial class MainForm {
                 else Write("切换后的真实 CLI 验证未通过，已恢复原节点。"+Util.Explain(postCategory));
                 return;
             }
-            committed=true;node=winner.Node;nodeInfo.Text="当前代理节点："+Regex.Replace(node,"[\\r\\n\\t]"," ");
+            committed=true;node=winner.Node;RememberNode(activeHistorySource,node,probe.Model,"Success",true);nodeInfo.Text="当前代理节点："+Regex.Replace(node,"[\\r\\n\\t]"," ");
             runtimeEvidenceReset=true;observedMain=false;observedBackend=false;confirm.Enabled=false;
             state.LastCliNode=node;state.LastCliAt=DateTime.UtcNow.ToString("o");state.LastModel=probe.Model;Util.SaveState(state);
             Write("备用节点及原代理端口上的真实 CLI 请求均已返回 AGY_OK；当前节点 ["+Fingerprint(node)+"]。客户端未关闭。");

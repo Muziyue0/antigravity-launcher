@@ -9,6 +9,9 @@ profiles/
 验证记录/
 settings.json
 state.json
+node-history.json
+dashboard-test-history.json
+dashboard-ui-history.json
 *-diagnostic.json
 official-manifest.json
 migration-plan.json

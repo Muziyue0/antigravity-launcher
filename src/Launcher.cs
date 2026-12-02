@@ -20,8 +20,8 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.10.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.10.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.11.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.11.0.0")]
 
 namespace AgyLauncher {
 public sealed class Settings {
@@ -34,7 +34,7 @@ public sealed class State {
     public string LastCliNode, LastDesktopNode, LastCliAt, LastDesktopAt;
     public string RoundKey, RoundStartedAt, LastModel;
     public List<string> RoundAttempted=new List<string>();
-    public int Parallelism=3; public bool QuickDefaultsApplied;
+    public int Parallelism=3,LaunchLimit=6; public bool QuickDefaultsApplied;
 }
 public sealed class ProbeResult {
     public string Category, Reply;
@@ -104,7 +104,7 @@ public static class Util {
         if(!String.IsNullOrEmpty(state.LastCliNode)&&DateTime.TryParse(state.LastCliAt,out cli)&&DateTime.TryParse(state.LastDesktopAt,out desktop)&&cli>desktop)return state.LastCliNode;
         return state.LastDesktopNode??state.LastCliNode;
     }
-    public static List<string> PlanBatch(State state,List<string> nodes,int limit,string model,string sourceStamp){
+    public static List<string> PlanBatch(State state,List<string> nodes,int limit,string model,string sourceStamp,string preferredNode=null){
         string signature=String.Join("\n",nodes.OrderBy(x=>x,StringComparer.Ordinal))+"\n"+model+"\n"+sourceStamp;
         string key;using(var hash=System.Security.Cryptography.SHA256.Create())key=BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(signature))).Replace("-","");
         if(state.RoundAttempted==null)state.RoundAttempted=new List<string>();
@@ -112,7 +112,7 @@ public static class Util {
         if(state.RoundKey!=key||expired||nodes.All(x=>state.RoundAttempted.Contains(x))){state.RoundAttempted.Clear();state.RoundStartedAt=DateTime.UtcNow.ToString("o");}
         state.RoundKey=key;
         var pool=nodes.Where(x=>!state.RoundAttempted.Contains(x)).Distinct().ToList();
-        string preferred=LastSuccessful(state);if(preferred!=null&&pool.Remove(preferred))pool.Insert(0,preferred);
+        string preferred=preferredNode??LastSuccessful(state);if(preferred!=null&&pool.Remove(preferred))pool.Insert(0,preferred);
         return pool.Take(limit).ToList();
     }
     public static string ParseTermsCountry(string html){
@@ -407,7 +407,7 @@ public sealed partial class MainForm : Form {
         preview=trayPreview;
         Directory.CreateDirectory(Util.LogsRoot);logPath=Path.Combine(Util.LogsRoot,preview?"ui-test.log":"progress.log");
         settings=Util.LoadSettings();state=Util.LoadState();
-        Text="Antigravity 代理启动器 v1.10.0-beta.1";Size=new Size(840,620);MinimumSize=new Size(740,560);
+        Text="Antigravity 代理启动器 v1.11.0-beta.1";Size=new Size(840,620);MinimumSize=new Size(740,560);
         Font=new Font("Microsoft YaHei UI",10);StartPosition=FormStartPosition.CenterScreen;
         status.Text="每次启动重新验证；真实模型测试会消耗少量额度。";status.SetBounds(18,15,780,40);status.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;
         nodeInfo.Text="当前节点：尚未检测";nodeInfo.SetBounds(18,57,590,22);nodeInfo.AutoEllipsis=true;nodeInfo.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;Controls.Add(nodeInfo);
@@ -437,18 +437,19 @@ public sealed partial class MainForm : Form {
         exitLink.SetBounds(18,538,780,25);exitLink.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;exitLink.LinkClicked+=(a,b)=>RequestExit();Controls.Add(exitLink);
         resetRound.Text="重新从成功节点开始";resetRound.AutoSize=true;resetRound.SetBounds(570,538,220,25);resetRound.Anchor=AnchorStyles.Bottom|AnchorStyles.Right;
         resetRound.LinkClicked+=(a,b)=>{if(busy||preview)return;state.RoundAttempted=new List<string>();state.RoundKey=null;Util.SaveState(state);start.Text="检测并启动";Write("已重置候选轮次。下次优先检测上次成功节点；不会清除成功记录。");};Controls.Add(resetRound);
-        SetupRuntimeRecovery();SetupDiagnostics();
+        SetupRuntimeRecovery();SetupDiagnostics();SetupDashboard();
         tray.ContextMenuStrip=trayMenu;tray.DoubleClick+=(a,b)=>RestoreFromTray();tray.Visible=true;
         KeyPreview=true;KeyDown+=(a,b)=>{if(b.Control&&b.KeyCode==Keys.Q){b.Handled=true;b.SuppressKeyPress=true;RequestExit();}};
         Resize+=(a,b)=>{if(WindowState==FormWindowState.Minimized)HideToTray();};
         FormClosing+=(a,b)=>{
             if(b.CloseReason==CloseReason.WindowsShutDown||b.CloseReason==CloseReason.ApplicationExitCall){Cleanup();return;}
             if(!exitRequested){b.Cancel=true;HideToTray();return;}
+            if(dashboardBusy){b.Cancel=true;exitRequested=true;if(dashboardStop!=null)dashboardStop.Cancel();if(cts!=null)cts.Cancel();return;}
             if(busy){b.Cancel=true;if(cts!=null){cts.Cancel();Write("正在取消并清理，请稍后关闭。");}else Write("请先自行完成并退出官方 CLI 登录窗口，再关闭启动器。");return;}
             Cleanup();
         };
         FormClosed+=(a,b)=>{tray.Visible=false;tray.Dispose();trayMenu.Dispose();if(applicationIcon!=null)applicationIcon.Dispose();};
-        Write("启动器 v1.10.0-beta.1 已就绪。仅使用独立代理，不修改 Clash 节点、系统代理、TUN 或订阅。每批最大候选数："+settings.MaxAttempts+"。");
+        Write("启动器 v1.11.0-beta.1 已就绪。仅使用独立代理，不修改 Clash 节点、系统代理、TUN 或订阅。每批最大候选数："+settings.MaxAttempts+"。");
         if(!preview&&settings.CreateDesktopShortcut){try{Util.InstallDesktopShortcut();Write("桌面快捷方式已安装或已存在。");}catch{Write("桌面快捷方式未安装：当前进程无写入权限或存在同名备份冲突。可从本目录直接启动。");}}
         Write("Google 条款页只代表未登录网页的地区识别，不等同于账号归属；真实模型请求才是最终检测。");
         if(preview){Text+="（托盘预览）";start.Enabled=false;login.Enabled=false;model.Enabled=false;resetRound.Enabled=false;parallelChoice.Enabled=false;Write("托盘界面测试模式：不会启动客户端、检测节点或更改桌面快捷方式。");}
@@ -470,7 +471,7 @@ public sealed partial class MainForm : Form {
         var result=new Dictionary<string,bool>();
         result["periodicModelChecksDefaultOff"]=!periodic.Checked;
         result["manualRecoveryUnavailableWithoutClient"]=!recoverLive.Enabled;
-        result["recoveryControlsDoNotOverlapLog"]=recoverLive.Bottom<=log.Top&&periodic.Bottom<=log.Top;
+        result["recoveryControlsSeparatedFromLog"]=recoverLive.Parent!=log.Parent&&periodic.Parent!=log.Parent;
         Close();result["closeHidesWithoutExiting"]=!IsDisposed&&!Visible&&!ShowInTaskbar&&tray.Visible;
         RestoreFromTray();result["restoreShowsWindow"]=Visible&&ShowInTaskbar&&WindowState==FormWindowState.Normal;
         WindowState=FormWindowState.Minimized;result["minimizeHidesToTray"]=!Visible&&!ShowInTaskbar&&tray.Visible;
@@ -516,6 +517,7 @@ public sealed partial class MainForm : Form {
             if(MessageBox.Show(this,"客户端仍在运行，或无法确认其状态。退出启动器会关闭独立代理，客户端网络将中断，但不会结束客户端进程。\n\n建议先保存工作。是否仅退出启动器？","退出并断开独立代理",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
         }
         restartRequested=false;
+        if(dashboardBusy){exitRequested=true;if(dashboardStop!=null)dashboardStop.Cancel();if(cts!=null)cts.Cancel();Write("正在取消批量检测，清理完成后退出；不会结束客户端。");return;}
         if(busy){
             if(cts!=null){exitRequested=true;cts.Cancel();Write("正在取消检测并清理，完成后自动退出。");}
             else if(MessageBox.Show(this,"官方 CLI 登录窗口可能仍在运行。退出启动器不会强制关闭该窗口。是否退出启动器？","退出启动器",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes){busy=false;exitRequested=true;Close();}
@@ -528,8 +530,8 @@ public sealed partial class MainForm : Form {
         try{File.AppendAllText(logPath,line+Environment.NewLine,new UTF8Encoding(false));}catch{}
     }
     string Fingerprint(string value){using(var sha=System.Security.Cryptography.SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-","").Substring(0,10);}
-    void Cleanup(){if(proxy!=null){proxy.Dispose();proxy=null;}if(clientProcess!=null){clientProcess.Dispose();clientProcess=null;}desktop=false;observedMain=false;observedBackend=false;confirm.Enabled=false;}
-    void Toggle(bool value){busy=value;start.Enabled=!value&&!preview;login.Enabled=!value&&!preview;resetRound.Enabled=!value&&!preview;parallelChoice.Enabled=!value&&!preview;cancel.Enabled=value&&!desktop;model.Enabled=!value&&!preview;trayStatus.Text=desktop?"状态：独立代理运行中":value?"状态：正在检测或登录":"状态：待命";}
+    void Cleanup(){if(proxy!=null){proxy.Dispose();proxy=null;}if(clientProcess!=null){clientProcess.Dispose();clientProcess=null;}desktop=false;observedMain=false;observedBackend=false;confirm.Enabled=false;nodeInfo.Text="客户端未运行";}
+    void Toggle(bool value){busy=value;start.Enabled=!value&&!preview;login.Enabled=!value&&!preview;resetRound.Enabled=!value&&!preview;parallelChoice.Enabled=!value&&!preview;cancel.Enabled=value&&!desktop;model.Enabled=!value&&!preview;trayStatus.Text=desktop?"状态：独立代理运行中":value?"状态：正在检测或登录":"状态：待命";if(history!=null)DashboardButtons(!dashboardBusy&&(!busy||desktop));}
     async Task<bool> CheckRunning(){
         try{bool running=await Task.Run(()=>Util.AppRunning(settings));if(running)Write("Antigravity 已在运行。请保存并正常退出后，再点击检测；不会强制结束进程。");return running;}
         catch{Write("无法核实客户端运行状态（进程查询权限受限），已停止。未将查询失败当作“没有运行”。");return true;}
@@ -564,6 +566,7 @@ public sealed partial class MainForm : Form {
         if(!desktop||!observedMain||!observedBackend)return;
         if(MessageBox.Show(this,"请仅在桌面客户端的新对话中已收到模型真实回复后确认。启动器不会把进程存在或端口可用当作成功。\n\n是否已经收到真实回复？","桌面验证",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
         state.LastDesktopNode=node;state.LastDesktopAt=DateTime.UtcNow.ToString("o");Util.SaveState(state);
+        if(history!=null&&!String.IsNullOrEmpty(activeHistorySource))history.Desktop(activeHistorySource,node,settings.Model);RefreshNodeGrid();
         Write("桌面真实回复已由用户确认；主程序及后台代理连接证据齐全。当前节点已记住，下次仍重新检测。");confirm.Enabled=false;
     }
     async Task Login(){
@@ -591,6 +594,10 @@ public static class Program {
         ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
         if(args.Contains("--wait-test")){Thread.Sleep(30000);return 0;}
         try{
+        if(args.Contains("--dashboard-test"))return DashboardChecks.Run().GetAwaiter().GetResult();
+        if(args.Contains("--dashboard-network-test"))return DashboardChecks.Network().GetAwaiter().GetResult();
+        if(args.Contains("--dashboard-integration-test"))return DashboardChecks.Integration().GetAwaiter().GetResult();
+        if(args.Contains("--dashboard-ui-test"))return DashboardChecks.Ui();
         if(args.Contains("--community-test"))return CommunityChecks.Run().GetAwaiter().GetResult();
         if(args.Contains("--runtime-integration-test"))return RuntimeChecks.Run(true).GetAwaiter().GetResult();
         if(args.Contains("--self-test"))return SelfTest();

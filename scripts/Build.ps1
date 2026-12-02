@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot 'dist' }
 $outputRoot = [IO.Path]::GetFullPath($OutputDirectory)
-$version = 'v1.10.0-beta.1'
+$version = 'v1.11.0-beta.1'
 $versionRoot = Join-Path $outputRoot "版本\$version"
 New-Item -ItemType Directory -Path $versionRoot,(Join-Path $outputRoot '共享') -Force | Out-Null
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -19,6 +19,7 @@ if ($LASTEXITCODE -ne 0) { throw '固定入口编译失败。' }
 $release = [ordered]@{Version=$version;RelativeExe="版本\$version\Antigravity启动器.exe";Sha256=(Get-FileHash -LiteralPath (Join-Path $versionRoot 'Antigravity启动器.exe') -Algorithm SHA256).Hash}
 $release | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputRoot '共享\当前版本.json') -Encoding UTF8
 Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination (Join-Path $outputRoot '使用说明.md') -Force
+if(Test-Path -LiteralPath (Join-Path $projectRoot 'assets')){Copy-Item -LiteralPath (Join-Path $projectRoot 'assets') -Destination $outputRoot -Recurse -Force}
 if (Test-Path -LiteralPath (Join-Path $projectRoot 'LICENSE')) {Copy-Item -LiteralPath (Join-Path $projectRoot 'LICENSE') -Destination $outputRoot -Force}
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD_PARTY_NOTICES.md') -Destination $outputRoot -Force
 Get-ChildItem -LiteralPath $outputRoot -Recurse -File | Where-Object {$_.Name -ne 'SHA256SUMS.txt'} | ForEach-Object {

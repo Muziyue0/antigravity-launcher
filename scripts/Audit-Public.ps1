@@ -9,7 +9,7 @@ $files=Get-ChildItem -LiteralPath $Root -Recurse -Force -File | Where-Object {
 }
 foreach($file in $files){
     $relative=$file.FullName.Substring($prefix.Length)
-    if($file.Name -match '^(settings|state|official-manifest|migration-plan)\.json$|^(config|clash-verge)\.ya?ml$' -or $file.Extension -match '^\.(exe|dll|pdb|zip|ico|log|bak|tmp)$'){$issues.Add("禁止发布的本地文件：$relative");continue}
+    if($file.Name -match '^(settings|state|node-history|dashboard-test-history|dashboard-ui-history|official-manifest|migration-plan)\.json$|^(config|clash-verge)\.ya?ml$' -or $file.Extension -match '^\.(exe|dll|pdb|zip|ico|log|bak|tmp)$'){$issues.Add("禁止发布的本地文件：$relative");continue}
     $content=[IO.File]::ReadAllText($file.FullName)
     if($content -match '(?i)[A-Z]:\\Users\\(?!Public(?:\\|$)|Default(?:\\|$))[^\\\r\n"'']+\\'){$issues.Add("疑似个人用户路径：$relative")}
     if($content -match '(?i)-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AIza[A-Za-z0-9_-]{30,}'){$issues.Add("疑似密钥：$relative")}
