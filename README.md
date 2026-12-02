@@ -2,7 +2,7 @@
 
 为 Windows 上的 Google Antigravity 提供代理检测、验证启动与运行中连接恢复。
 
-**社区项目，与 Google、Antigravity 或 Clash/Mihomo 无官方关联。当前版本：`v1.11.0-beta.1`，供测试使用。** 工具无法更改 Google 的地区政策、账号资格或额度，不能保证任意节点或全部模型可用。
+**社区项目，与 Google、Antigravity 或 Clash/Mihomo 无官方关联。当前版本：`v1.12.0-beta.1`，供测试使用。** 工具无法更改 Google 的地区政策、账号资格或额度，不能保证任意节点或全部模型可用。
 
 ## 能做什么
 
@@ -16,7 +16,11 @@
 
 ## 节点 Dashboard
 
-![Dashboard 演示界面（Demo 数据，非真实验证结果）](assets/dashboard-preview.png)
+| 亮色主题 | 暗色主题 |
+|---|---|
+| ![亮色演示](assets/dashboard-preview.png) | ![暗色演示](assets/dashboard-dark-preview.png) |
+
+预览使用 Demo 数据，不是真实验证结果。右上角可一键切换主题，选择保存在本机；圆角卡片、分段导航、数字输入、日志与状态标签统一适配。系统文件选择及授权弹窗仍遵循 Windows 或浏览器自身主题。
 
 “全部测延迟”不调用模型；“验证所选模型 / 验证全部模型”会明确提示额度消耗。历史按节点定义和模型隔离，下一次优先从成功节点重新验证。双击节点可仅用该节点验证启动。详见 [Dashboard 使用说明](docs/dashboard.md)。
 

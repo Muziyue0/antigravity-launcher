@@ -70,8 +70,8 @@ public sealed partial class ProxySession {
     }
 }
 public sealed partial class MainForm {
-    readonly Button recoverLive=new Button();readonly CheckBox periodic=new CheckBox();
-    readonly ComboBox intervalChoice=new ComboBox();
+    readonly Button recoverLive=new ModernButton();readonly CheckBox periodic=new ModernToggle();
+    readonly ModernChoice intervalChoice=new ModernChoice();
     readonly System.Windows.Forms.Timer guardTimer=new System.Windows.Forms.Timer{Interval=600000};
     bool runtimeEvidenceReset;Task recoveryTask=Task.FromResult(0);CancellationTokenSource recoveryStop;bool recovering,recoveryManual;
     void SetupRuntimeRecovery(){

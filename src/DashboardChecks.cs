@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,6 +9,7 @@ namespace AgyLauncher {
 public static class DashboardChecks {
     public static async Task<int> Run(){
         var tests=new Dictionary<string,bool>();string path=Path.Combine(Util.Root,"dashboard-test-history.json");var history=new NodeHistory(path);
+        tests["themePreferenceSurvivesSerialization"]=Util.Json.Deserialize<State>(Util.Json.Serialize(new State{DarkTheme=true})).DarkTheme;
         history.Delay("source","latency-only",15);tests["latencyIsNotModelSuccess"]=String.IsNullOrEmpty(history.Get("source","latency-only","").SuccessAt);
         history.Result("source","verified","model-a","Success",true);tests["verifiedSuccessPersisted"]=history.Get("source","verified","model-a").Successes==1;
         history.Result("source","unverified","model-a","Success",false);tests["unverifiedReplyRejected"]=String.IsNullOrEmpty(history.Get("source","unverified","model-a").SuccessAt);

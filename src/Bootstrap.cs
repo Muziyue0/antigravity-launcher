@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 namespace AgyLauncher {
 public static class Bootstrap {
-    public const string Version="1.11.0-beta.1";
+    public const string Version="1.12.0-beta.1";
     public static string StoreRoot(string installRoot){
         string configured=Environment.GetEnvironmentVariable("AGY_LAUNCHER_DATA");
         if(!String.IsNullOrWhiteSpace(configured)){
@@ -105,9 +105,9 @@ public static class OfficialCli {
 }
 public sealed class SetupForm:Form {
     readonly TextBox app=new TextBox(),core=new TextBox(),config=new TextBox();readonly Label message=new Label();
-    readonly Button save=new Button(),download=new Button();readonly CheckBox shortcut=new CheckBox();CancellationTokenSource stop;
+    readonly Button save=new ModernButton(),download=new ModernButton();readonly CheckBox shortcut=new ModernToggle();CancellationTokenSource stop;
     public SetupForm(){
-        Text="Antigravity 启动助手 · 首次配置";ClientSize=new Size(780,430);MinimumSize=Size;Font=new Font("Microsoft YaHei UI",10);StartPosition=FormStartPosition.CenterScreen;
+        ModernTheme.Dark=Util.LoadState().DarkTheme;BackColor=ModernTheme.Canvas;ForeColor=ModernTheme.Ink;Text="Antigravity 启动助手 · 首次配置";ClientSize=new Size(780,430);MinimumSize=Size;Font=new Font("Microsoft YaHei UI",10);StartPosition=FormStartPosition.CenterScreen;
         var intro=new Label{Text="请确认自动发现的路径；仅使用已有可信代理内核。支持内联节点，暂不支持 proxy-providers。",AutoSize=false};intro.SetBounds(18,15,744,48);Controls.Add(intro);
         Settings found;try{found=File.Exists(Path.Combine(Util.Root,"settings.json"))?Util.LoadSettings():Bootstrap.Detect();}catch{found=Bootstrap.Detect();}
         AddPath("Antigravity 主程序",app,found.AppPath,70,"Antigravity.exe|Antigravity.exe");
@@ -134,7 +134,7 @@ public sealed class SetupForm:Form {
     }
     void AddPath(string title,TextBox box,string value,int y,string filter){
         var label=new Label{Text=title,AutoSize=true};label.SetBounds(18,y,650,24);box.Text=value??"";box.SetBounds(18,y+26,640,28);
-        var browse=new Button{Text="浏览"};browse.SetBounds(670,y+24,90,32);browse.Click+=(a,b)=>{using(var file=new OpenFileDialog{Filter=filter,CheckFileExists=true})if(file.ShowDialog(this)==DialogResult.OK)box.Text=file.FileName;};Controls.AddRange(new Control[]{label,box,browse});
+        var browse=new ModernButton{Text="浏览"};browse.SetBounds(670,y+24,90,32);browse.Click+=(a,b)=>{using(var file=new OpenFileDialog{Filter=filter,CheckFileExists=true})if(file.ShowDialog(this)==DialogResult.OK)box.Text=file.FileName;};var field=new ModernField(box);field.SetBounds(18,y+24,640,36);Controls.AddRange(new Control[]{label,field,browse});
     }
 }
 }

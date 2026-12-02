@@ -107,7 +107,7 @@ public static class NodeProbe {
     }
 }
 public sealed partial class MainForm {
-    readonly NumericUpDown parallelChoice=new NumericUpDown();int runGeneration;
+    readonly ModernNumber parallelChoice=new ModernNumber();int runGeneration;
     async Task<bool> QuickCheckRunning(CancellationToken ct){
         using(var local=CancellationTokenSource.CreateLinkedTokenSource(ct)){
             local.CancelAfter(5000);
@@ -120,7 +120,7 @@ public sealed partial class MainForm {
         string requestedNode=launchNode;launchNode=null;
         Toggle(true);cts=new CancellationTokenSource();var ct=cts.Token;var counts=new Dictionary<string,int>();var metrics=new ProbeMetrics();string source="";
         var budget=new WaitPolicy(ct,WaitPolicy.EntryStart());ct=budget.Token;
-        var countdown=new System.Windows.Forms.Timer{Interval=250};countdown.Tick+=(a,b)=>{if(!desktop){Text="Antigravity v1.11.0-beta.1 · 已等待 "+((int)budget.ElapsedSeconds)+" 秒";if(budget.Notify30Seconds())Write("已等待 30 秒，继续验证；单个模型请求最多 60 秒。等待较久不代表节点不可用，可随时取消。");}};countdown.Start();
+        var countdown=new System.Windows.Forms.Timer{Interval=250};countdown.Tick+=(a,b)=>{if(!desktop){Text="Antigravity v1.12.0-beta.1 · 已等待 "+((int)budget.ElapsedSeconds)+" 秒";if(budget.Notify30Seconds())Write("已等待 30 秒，继续验证；单个模型请求最多 60 秒。等待较久不代表节点不可用，可随时取消。");}};countdown.Start();
         int generation=++runGeneration;Task loserCleanup=Task.FromResult(0);NodeOutcome winner=null;ProxySession discovery=null;bool selected=false;
         Func<Task> run=async()=>{
             if(await QuickCheckRunning(ct))return;ct.ThrowIfCancellationRequested();
@@ -167,7 +167,7 @@ public sealed partial class MainForm {
             winner=race.Winner;RememberNode(source,winner.Node,settings.Model,"Success",winner.Success);activeHistorySource=source;proxy=winner.TakeSession();node=winner.Node;
             if(proxy==null)throw new InvalidOperationException("获胜节点的代理所有权未取得，未启动客户端。");
             selected=true;
-            countdown.Stop();Text="Antigravity v1.11.0-beta.1 · 节点已验证，正在启动";
+            countdown.Stop();Text="Antigravity v1.12.0-beta.1 · 节点已验证，正在启动";
             ct=cts.Token;
             nodeInfo.Text="当前代理节点："+Regex.Replace(node,"[\\r\\n\\t]"," ");
             state.LastCliNode=node;state.LastCliAt=DateTime.UtcNow.ToString("o");state.RoundAttempted.Clear();state.RoundKey=null;Util.SaveState(state);start.Text="检测并启动";
@@ -175,7 +175,7 @@ public sealed partial class MainForm {
             ct.ThrowIfCancellationRequested();if(await QuickCheckRunning(ct))return;ct.ThrowIfCancellationRequested();
             var psi=new ProcessStartInfo(settings.AppPath,"--proxy-server="+proxy.Proxy){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(settings.AppPath)};Util.SetProxy(psi,proxy.Proxy);
             clientProcess=Process.Start(psi);if(clientProcess==null)throw new InvalidOperationException("未取得客户端主进程句柄。");
-            Text="Antigravity 代理启动器 v1.11.0-beta.1";
+            Text="Antigravity 代理启动器 v1.12.0-beta.1";
             desktop=true;trayStatus.Text="状态：独立代理运行中";cancel.Enabled=false;desktopStart=DateTime.UtcNow;
             Write("已在 "+budget.ElapsedSeconds.ToString("F1")+" 秒发出客户端启动请求；窗口实际显示速度取决于本机。请完成桌面真实对话验证。");
             StartRuntimeRecovery();
@@ -190,7 +190,7 @@ public sealed partial class MainForm {
             await StopRuntimeRecovery();
             try{await loserCleanup;}catch{}
             if(discovery!=null)await Task.Run(()=>discovery.Dispose());
-            countdown.Stop();countdown.Dispose();Text="Antigravity 代理启动器 v1.11.0-beta.1";
+            countdown.Stop();countdown.Dispose();Text="Antigravity 代理启动器 v1.12.0-beta.1";
             if(winner!=null)winner.Dispose();
             if(counts.Count>0)Write("本次结果："+String.Join("；",counts.Select(x=>ResultLabel(x.Key)+" "+x.Value))+"；CLI 检测尝试 "+metrics.CliCalls+" 次。");
             ++runGeneration;Cleanup();Toggle(false);if(cts!=null){cts.Dispose();cts=null;}
