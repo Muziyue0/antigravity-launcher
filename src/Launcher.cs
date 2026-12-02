@@ -403,13 +403,14 @@ public sealed partial class MainForm : Form {
     readonly Label nodeInfo=new Label();
     readonly NotifyIcon tray=new NotifyIcon();readonly ContextMenuStrip trayMenu=new ContextMenuStrip();
     readonly ToolStripMenuItem trayStatus=new ToolStripMenuItem();
+    readonly ToolStripMenuItem trayExit=new ToolStripMenuItem("退出连接后台"){ToolTipText="关闭独立代理，不结束 Antigravity；客户端运行时会提示确认。"};
     bool exitRequested,trayNoticeShown,restartRequested;readonly bool preview;
     Process clientProcess;Icon applicationIcon;
     public MainForm(bool trayPreview=false){
         preview=trayPreview;
         Directory.CreateDirectory(Util.LogsRoot);logPath=Path.Combine(Util.LogsRoot,preview?"ui-test.log":"progress.log");
         settings=Util.LoadSettings();state=Util.LoadState();
-        Text="Antigravity 代理启动器 v2.0.0-beta.1";Size=new Size(840,620);MinimumSize=new Size(740,560);
+        Text="Antigravity 代理启动器 v2.0.0-beta.2";Size=new Size(840,620);MinimumSize=new Size(740,560);
         Font=new Font("Microsoft YaHei UI",10);StartPosition=FormStartPosition.CenterScreen;
         status.Text="每次启动重新验证；真实模型测试会消耗少量额度。";status.SetBounds(18,15,780,40);status.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;
         nodeInfo.Text="当前节点：尚未检测";nodeInfo.SetBounds(18,57,590,22);nodeInfo.AutoEllipsis=true;nodeInfo.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;Controls.Add(nodeInfo);
@@ -429,17 +430,15 @@ public sealed partial class MainForm : Form {
         Icon=applicationIcon;tray.Icon=applicationIcon;tray.Text=preview?"Antigravity 启动器：托盘预览":"Antigravity 代理启动器";
         trayStatus.Text="状态：待命";trayStatus.Enabled=false;
         trayMenu.Items.Add(trayStatus);trayMenu.Items.Add(new ToolStripSeparator());
-        trayMenu.Items.Add("显示窗口",null,(a,b)=>RestoreFromTray());
-        trayMenu.Items.Add("最小化到托盘",null,(a,b)=>HideToTray());
-        trayMenu.Items.Add(new ToolStripSeparator());trayMenu.Items.Add("退出启动器",null,(a,b)=>RequestExit());
+        trayMenu.Items.Add("打开工作台",null,(a,b)=>RestoreFromTray());
         trayMenu.Items.Add("重新检测并启动 Antigravity",null,async(a,b)=>await LaunchOrRecover());
-        trayMenu.Items.Add("打开日志文件夹",null,(a,b)=>Process.Start("explorer.exe",Util.Quote(Util.LogsRoot)));
-        trayMenu.Items.Add("打开当前版本文件夹",null,(a,b)=>Process.Start("explorer.exe",Util.Quote(Util.AppRoot)));
         var exitLink=new LinkLabel{Text="退出启动器（会关闭独立代理，不结束客户端）",AutoSize=true};
         exitLink.SetBounds(18,538,780,25);exitLink.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;exitLink.LinkClicked+=(a,b)=>RequestExit();Controls.Add(exitLink);
         resetRound.Text="重新从成功节点开始";resetRound.AutoSize=true;resetRound.SetBounds(570,538,220,25);resetRound.Anchor=AnchorStyles.Bottom|AnchorStyles.Right;
         resetRound.LinkClicked+=async(a,b)=>{if(AgentRuntime.IsFrontend){await SendFrontend("reset");return;}if(busy||preview)return;state.RoundAttempted=new List<string>();state.RoundKey=null;Util.SaveState(state);start.Text="检测并启动";Write("已重置候选轮次。下次优先检测上次成功节点；不会清除成功记录。");};Controls.Add(resetRound);
-        SetupRuntimeRecovery();SetupDiagnostics();SetupDashboard();
+        SetupRuntimeRecovery();SetupDashboard();
+        trayExit.Click+=(a,b)=>RequestExit();trayExit.ForeColor=ModernTheme.Ink;
+        trayMenu.Items.Add(new ToolStripSeparator());trayMenu.Items.Add(trayExit);
         tray.BalloonTipClicked+=(a,b)=>RestoreFromTray();tray.ContextMenuStrip=trayMenu;tray.DoubleClick+=(a,b)=>RestoreFromTray();tray.Visible=!AgentRuntime.IsFrontend;
         KeyPreview=true;KeyDown+=(a,b)=>{if(b.Control&&b.KeyCode==Keys.Q){b.Handled=true;b.SuppressKeyPress=true;RequestExit();}};
         Resize+=(a,b)=>{if(WindowState==FormWindowState.Minimized)HideToTray();};
@@ -452,7 +451,7 @@ public sealed partial class MainForm : Form {
             Cleanup();
         };
         FormClosed+=(a,b)=>{tray.Visible=false;tray.Dispose();trayMenu.Dispose();if(applicationIcon!=null)applicationIcon.Dispose();};
-        Write("启动器 v2.0.0-beta.1 已就绪。仅使用独立代理，不修改 Clash 节点、系统代理、TUN 或订阅。每批最大候选数："+settings.MaxAttempts+"。");
+        Write("启动器 v2.0.0-beta.2 已就绪。仅使用独立代理，不修改 Clash 节点、系统代理、TUN 或订阅。每批最大候选数："+settings.MaxAttempts+"。");
         if(!preview&&!AgentRuntime.IsFrontend&&settings.CreateDesktopShortcut){try{Util.InstallDesktopShortcut();Write("桌面快捷方式已安装或已存在。");}catch{Write("桌面快捷方式未安装：当前进程无写入权限或存在同名备份冲突。可从本目录直接启动。");}}
         Write("Google 条款页只代表未登录网页的地区识别，不等同于账号归属；真实模型请求才是最终检测。");
         if(preview){Text+="（托盘预览）";start.Enabled=false;login.Enabled=false;model.Enabled=false;resetRound.Enabled=false;parallelChoice.Enabled=false;Write("托盘界面测试模式：不会启动客户端、检测节点或更改桌面快捷方式。");}
@@ -474,11 +473,14 @@ public sealed partial class MainForm : Form {
         result["periodicModelChecksDefaultOff"]=!periodic.Checked;
         result["manualRecoveryUnavailableWithoutClient"]=!recoverLive.Enabled;
         result["recoveryControlsSeparatedFromLog"]=recoverLive.Parent!=log.Parent&&periodic.Parent!=log.Parent;
+        result["trayContainsOnlyFourActions"]=trayMenu.Items.OfType<ToolStripMenuItem>().Count(item=>!Object.ReferenceEquals(item,trayStatus))==4;
         Close();result["closeHidesWithoutExiting"]=!IsDisposed&&!Visible&&tray.Visible;
         RestoreFromTray();result["restoreShowsWindow"]=Visible&&ShowInTaskbar&&WindowState==FormWindowState.Normal;
         WindowState=FormWindowState.Minimized;result["minimizeHidesToTray"]=!Visible&&tray.Visible;
         ((ToolStripMenuItem)trayMenu.Items[2]).PerformClick();result["trayMenuRestoresWindow"]=Visible&&ShowInTaskbar&&WindowState==FormWindowState.Normal;
-        ((ToolStripMenuItem)trayMenu.Items[5]).PerformClick();result["trayMenuExitsWhenIdle"]=IsDisposed&&!tray.Visible;
+        result["exitIsLastMenuAction"]=Object.ReferenceEquals(trayMenu.Items[trayMenu.Items.Count-1],trayExit);
+        result["exitSeparatedFromCommonActions"]=trayMenu.Items[trayMenu.Items.Count-2] is ToolStripSeparator;
+        trayExit.PerformClick();result["trayMenuExitsWhenIdle"]=IsDisposed&&!tray.Visible;
         return result;
     }
     public async Task<Dictionary<string,bool>> ExerciseRecovery(){

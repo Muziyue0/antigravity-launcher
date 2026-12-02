@@ -91,7 +91,7 @@ public sealed partial class MainForm {
             else{guardTimer.Stop();if(recovering&&!recoveryManual&&recoveryStop!=null)recoveryStop.Cancel();Write("定期模型检查已关闭；仍可手动验证备用并重连。");}
         };
         guardTimer.Tick+=async(a,b)=>{if(desktop&&!recovering&&!autoRecoveryStopped)await BeginRecovery(false);};
-        trayMenu.Items.Add("使用中报错：验证备用并重连",null,(a,b)=>{RestoreFromTray();recoverLive.PerformClick();});
+        trayMenu.Items.Add("恢复连接…",null,(a,b)=>{RestoreFromTray();recoverLive.PerformClick();});
         FormClosed+=(a,b)=>{guardTimer.Stop();guardTimer.Dispose();};
     }
     void StartRuntimeRecovery(){StartNetworkGuard();recoverLive.Enabled=true;model.Enabled=true;DashboardButtons(!dashboardBusy);if(periodic.Checked)guardTimer.Start();}

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot 'dist' }
 $outputRoot = [IO.Path]::GetFullPath($OutputDirectory)
-$version = 'v2.0.0-beta.1'
+$version = 'v2.0.0-beta.2'
 $versionRoot = Join-Path $outputRoot "版本\$version"
 New-Item -ItemType Directory -Path $versionRoot,(Join-Path $outputRoot '共享') -Force | Out-Null
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
