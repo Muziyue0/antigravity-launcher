@@ -69,9 +69,16 @@ public sealed class ModernChoice:UserControl {
     public int SelectedIndex {get{return selected;}set{if(value<0||value>=Items.Count)throw new ArgumentOutOfRangeException();bool changed=selected!=value;selected=value;Invalidate();if(changed&&SelectedIndexChanged!=null)SelectedIndexChanged(this,EventArgs.Empty);}}
     public ComboBoxStyle DropDownStyle {get;set;}
     public ModernChoice(){DoubleBuffered=true;BackColor=ModernTheme.Surface;Cursor=Cursors.Hand;Height=36;AccessibleRole=AccessibleRole.ComboBox;SetStyle(ControlStyles.Selectable,true);TabStop=true;Click+=(a,b)=>Open();KeyDown+=(a,b)=>{if(b.KeyCode==Keys.Space||b.KeyCode==Keys.Enter){Open();b.Handled=true;}};}
-    void Open(){if(!Enabled)return;var menu=new ContextMenuStrip{ShowImageMargin=false};for(int i=0;i<Items.Count;i++){int index=i;var item=menu.Items.Add(Convert.ToString(Items[i]));item.Click+=(a,b)=>SelectedIndex=index;}menu.Closed+=(a,b)=>menu.Dispose();menu.Show(this,0,Height);}
+    void Open(){if(!Enabled)return;var menu=new ContextMenuStrip{ShowImageMargin=false,BackColor=ModernTheme.Surface,ForeColor=ModernTheme.Ink,Renderer=new ModernMenuRenderer()};for(int i=0;i<Items.Count;i++){int index=i;var item=menu.Items.Add(Convert.ToString(Items[i]));item.Click+=(a,b)=>SelectedIndex=index;}menu.Closed+=(a,b)=>menu.Dispose();menu.Show(this,0,Height);}
     protected override void OnPaint(PaintEventArgs e){e.Graphics.Clear(Parent==null?ModernTheme.Canvas:Parent.BackColor);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;using(var p=ModernTheme.Round(new RectangleF(1,1,Math.Max(1,Width-3),Math.Max(1,Height-3)),10))using(var b=new SolidBrush(ModernTheme.Surface))using(var pen=new Pen(Focused?ModernTheme.Accent:ModernTheme.Line)){e.Graphics.FillPath(b,p);e.Graphics.DrawPath(pen,p);}
         TextRenderer.DrawText(e.Graphics,selected<0?"":Convert.ToString(Items[selected]),Font,new Rectangle(12,0,Math.Max(0,Width-36),Height),Enabled?ModernTheme.Ink:ModernTheme.Muted,TextFormatFlags.VerticalCenter);using(var pen=new Pen(ModernTheme.Muted,1.5f)){int x=Width-18,y=Height/2;e.Graphics.DrawLine(pen,x-4,y-2,x,y+2);e.Graphics.DrawLine(pen,x,y+2,x+4,y-2);}}
+}
+public sealed class ModernMenuRenderer:ToolStripProfessionalRenderer {
+    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(ModernTheme.Surface);}
+    protected override void OnRenderImageMargin(ToolStripRenderEventArgs e){using(var b=new SolidBrush(ModernTheme.Surface))e.Graphics.FillRectangle(b,e.AffectedBounds);}
+    protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){using(var b=new SolidBrush(e.Item.Selected?ModernTheme.Disabled:ModernTheme.Surface))e.Graphics.FillRectangle(b,new Rectangle(Point.Empty,e.Item.Size));}
+    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){e.TextColor=e.Item.Enabled?ModernTheme.Ink:ModernTheme.Muted;base.OnRenderItemText(e);}
+    protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){using(var p=new Pen(ModernTheme.Line))e.Graphics.DrawLine(p,8,e.Item.Height/2,e.Item.Width-8,e.Item.Height/2);}
 }
 public sealed class ModernTabs:Panel {
     readonly FlowLayoutPanel nav=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,WrapContents=false,Padding=new Padding(2,3,0,0)};readonly Panel content=new Panel{Dock=DockStyle.Fill};readonly List<Panel> pages=new List<Panel>();readonly List<ModernButton> buttons=new List<ModernButton>();
@@ -99,7 +106,7 @@ public sealed partial class MainForm {
         var normal=new DataGridViewCellStyle(nodeGrid.DefaultCellStyle){BackColor=ModernTheme.Surface,ForeColor=ModernTheme.Ink,SelectionBackColor=dark?Color.FromArgb(54,49,85):Color.FromArgb(237,235,255),SelectionForeColor=ModernTheme.Ink};
         nodeGrid.DefaultCellStyle=normal;nodeGrid.RowsDefaultCellStyle=new DataGridViewCellStyle(normal);nodeGrid.AlternatingRowsDefaultCellStyle=new DataGridViewCellStyle(normal){BackColor=dark?Color.FromArgb(33,36,49):Color.FromArgb(250,251,254)};
         foreach(DataGridViewRow row in nodeGrid.Rows){row.DefaultCellStyle.ForeColor=ModernTheme.Ink;row.DefaultCellStyle.BackColor=row.Index%2==0?ModernTheme.Surface:nodeGrid.AlternatingRowsDefaultCellStyle.BackColor;}
-        trayMenu.BackColor=ModernTheme.Surface;trayMenu.ForeColor=ModernTheme.Ink;foreach(ToolStripItem item in trayMenu.Items)item.ForeColor=ModernTheme.Ink;Invalidate(true);
+        trayMenu.BackColor=ModernTheme.Surface;trayMenu.ForeColor=ModernTheme.Ink;trayMenu.Renderer=new ModernMenuRenderer();foreach(ToolStripItem item in trayMenu.Items)item.ForeColor=ModernTheme.Ink;Invalidate(true);
     }
     static void ApplyThemeTo(Control c){
         bool surface=c is ModernSurface||c is ModernField||c is ModernNumber||c is ModernChoice||c is TextBox;
