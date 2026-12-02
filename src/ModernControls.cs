@@ -16,7 +16,7 @@ public static class ModernTheme {
     public static Color Disabled {get{return Dark?Color.FromArgb(33,36,49):Color.FromArgb(240,242,247);}}
     public static GraphicsPath Round(RectangleF r,float radius){float d=Math.Min(radius*2,Math.Min(r.Width,r.Height));var p=new GraphicsPath();p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.Right-d,r.Y,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.X,r.Bottom-d,d,d,90,90);p.CloseFigure();return p;}
 }
-public sealed class ModernButton:Button {
+public class ModernButton:Button {
     bool hover,pressed;public bool Primary,PreviewEnabledStyle;
     public ModernButton(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;Cursor=Cursors.Hand;UseVisualStyleBackColor=false;}
     protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}protected override void OnMouseLeave(EventArgs e){hover=false;pressed=false;Invalidate();base.OnMouseLeave(e);}
@@ -92,16 +92,16 @@ public static class ModernChrome {
     public static void Attach(MainForm form){form.FormBorderStyle=FormBorderStyle.None;var bar=new Panel{Dock=DockStyle.Top,Height=38,BackColor=ModernTheme.Canvas,Padding=new Padding(22,0,10,0)};
         var brand=new Label{Text="A G Y   /   N E T W O R K",ForeColor=ModernTheme.Muted,Font=new Font("Segoe UI",8,FontStyle.Bold),Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};bar.Controls.Add(brand);
         Action toggle=()=>form.ToggleModernWindow();
-        foreach(var spec in new[]{"−","□","×"}){string symbol=spec;var b=new ModernButton{Text=symbol,Width=38,Dock=DockStyle.Right,TabStop=false,AccessibleName=symbol=="×"?"收起到托盘":symbol=="□"?"最大化或还原":"最小化"};b.Click+=(a,e)=>{if(symbol=="×")form.Close();else if(symbol=="□")toggle();else form.WindowState=FormWindowState.Minimized;};bar.Controls.Add(b);}
-        form.themeSwitch=new ModernButton{Text="切换暗色",Width=94,Dock=DockStyle.Right,AccessibleName="切换亮色和暗色主题"};form.themeSwitch.Click+=(a,b)=>form.ToggleModernTheme();bar.Controls.Add(form.themeSwitch);bar.Controls.SetChildIndex(form.themeSwitch,1);
+        foreach(var spec in new[]{"−","□","×"}){string symbol=spec;var b=new ModernButton{Text=symbol,Width=38,Dock=DockStyle.Right,TabStop=false,AccessibleName=symbol=="×"?"收起到托盘":symbol=="□"?"最大化或还原":"最小化"};b.Click+=(a,e)=>{if(symbol=="×")form.Close();else if(symbol=="□")toggle();else form.HideToTray();};bar.Controls.Add(b);}
+        form.themeSwitch=new ModernThemeButton{Width=42,Dock=DockStyle.Right,AccessibleName="切换亮色和暗色主题"};form.themeSwitch.Click+=(a,b)=>form.ToggleModernTheme();bar.Controls.Add(form.themeSwitch);bar.Controls.SetChildIndex(form.themeSwitch,1);
         MouseEventHandler drag=(a,b)=>{if(b.Button==MouseButtons.Left){ReleaseCapture();SendMessage(form.Handle,0xA1,(IntPtr)2,IntPtr.Zero);}};brand.MouseDown+=drag;bar.MouseDown+=drag;brand.DoubleClick+=(a,b)=>toggle();form.Controls.Add(bar);bar.SendToBack();}
 }
 public sealed partial class MainForm {
     ModernTabs modernTabs;bool modernChromeAttached;internal ModernButton themeSwitch;
     static void PreviewButtonStyles(Control c,bool value){var button=c as ModernButton;if(button!=null)button.PreviewEnabledStyle=value;foreach(Control child in c.Controls)PreviewButtonStyles(child,value);}
-    internal void ToggleModernTheme(){ApplyModernTheme(!ModernTheme.Dark);if(!preview){state.DarkTheme=ModernTheme.Dark;try{Util.SaveState(state);}catch{Write("主题已切换，但偏好无法保存。");}}}
+    internal void ToggleModernTheme(){ApplyModernTheme(!ModernTheme.Dark);if(!preview){state.DarkTheme=ModernTheme.Dark;try{SavePreferences();}catch{Write("主题已切换，但偏好无法保存。");}}}
     void ApplyModernTheme(bool dark){
-        ModernTheme.Dark=dark;ApplyThemeTo(this);themeSwitch.Text=dark?"切换亮色":"切换暗色";
+        ModernTheme.Dark=dark;ApplyThemeTo(this);themeSwitch.Text="";themeSwitch.AccessibleName=dark?"切换到亮色主题":"切换到暗色主题";themeSwitch.Invalidate();
         nodeGrid.BackgroundColor=ModernTheme.Surface;nodeGrid.GridColor=ModernTheme.Line;nodeGrid.ColumnHeadersDefaultCellStyle.BackColor=ModernTheme.Canvas;nodeGrid.ColumnHeadersDefaultCellStyle.ForeColor=ModernTheme.Muted;
         var normal=new DataGridViewCellStyle(nodeGrid.DefaultCellStyle){BackColor=ModernTheme.Surface,ForeColor=ModernTheme.Ink,SelectionBackColor=dark?Color.FromArgb(54,49,85):Color.FromArgb(237,235,255),SelectionForeColor=ModernTheme.Ink};
         nodeGrid.DefaultCellStyle=normal;nodeGrid.RowsDefaultCellStyle=new DataGridViewCellStyle(normal);nodeGrid.AlternatingRowsDefaultCellStyle=new DataGridViewCellStyle(normal){BackColor=dark?Color.FromArgb(33,36,49):Color.FromArgb(250,251,254)};
@@ -109,7 +109,7 @@ public sealed partial class MainForm {
         trayMenu.BackColor=ModernTheme.Surface;trayMenu.ForeColor=ModernTheme.Ink;trayMenu.Renderer=new ModernMenuRenderer();foreach(ToolStripItem item in trayMenu.Items)item.ForeColor=ModernTheme.Ink;Invalidate(true);
     }
     static void ApplyThemeTo(Control c){
-        bool surface=c is ModernSurface||c is ModernField||c is ModernNumber||c is ModernChoice||c is TextBox;
+        bool surface=c is ModernSurface||c is ModernField||c is ModernNumber||c is ModernSlider||c is ModernChoice||c is TextBox;
         if(c is Form||c is ModernTabs)c.BackColor=ModernTheme.Canvas;else c.BackColor=surface?ModernTheme.Surface:c.Parent==null?ModernTheme.Canvas:c.Parent.BackColor;
         c.ForeColor=c is Label&&c.Font.Size<11&&!c.Font.Bold?ModernTheme.Muted:ModernTheme.Ink;
         var link=c as LinkLabel;if(link!=null){link.LinkColor=ModernTheme.Accent;link.ActiveLinkColor=ModernTheme.Accent;}
@@ -118,6 +118,7 @@ public sealed partial class MainForm {
     internal void ToggleModernWindow(){MaximizedBounds=Screen.FromControl(this).WorkingArea;WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;}
     void EnableModernChrome(){ModernChrome.Attach(this);modernChromeAttached=true;}
     protected override void WndProc(ref Message m){
+        if(modernChromeAttached&&m.Msg==0x112&&((int)m.WParam&0xfff0)==0xf020){HideToTray();return;}
         base.WndProc(ref m);if(!modernChromeAttached||m.Msg!=0x84||WindowState!=FormWindowState.Normal)return;
         long value=m.LParam.ToInt64();var point=PointToClient(new Point((short)(value&0xffff),(short)((value>>16)&0xffff)));int edge=7;
         bool left=point.X<edge,right=point.X>=ClientSize.Width-edge,top=point.Y<edge,bottom=point.Y>=ClientSize.Height-edge;

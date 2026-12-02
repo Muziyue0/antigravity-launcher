@@ -16,7 +16,7 @@ public static class DashboardChecks {
         tests["modelHistorySeparated"]=history.Get("source","verified","model-b")==null;tests["nodeDefinitionScopeSeparated"]=history.Get("changed-source","verified","model-a")==null;
         history.Result("source","verified","model-a","Region",false);tests["failureDoesNotErasePastSuccess"]=history.Get("source","verified","model-a").Successes==1&&history.Get("source","verified","model-a").Category=="Region";
         tests["priorSuccessOrderedFirst"]=history.Order("source",new[]{"new","verified"},"model-a")[0]=="verified";
-        tests["historyReloaded"]=new NodeHistory(path).Get("source","verified","model-a").Successes==1;
+        history.Flush();tests["historyReloaded"]=new NodeHistory(path).Get("source","verified","model-a").Successes==1;
         string config=Path.Combine(Util.Root,"history-scope-fixture.yaml"),definition="proxies:\n  - name: fixture\n    type: http\n    server: 127.0.0.1\n    port: 9\nproxy-groups: []\n";
         File.WriteAllText(config,"mixed-port: 1\n"+definition);string first=NodeHistory.SourceKey(config);File.WriteAllText(config,"mixed-port: 2\n"+definition);
         tests["systemProxyChangesDoNotInvalidateHistory"]=first==NodeHistory.SourceKey(config);File.WriteAllText(config,definition.Replace("port: 9","port: 10"));tests["changedNodeDefinitionsInvalidateHistory"]=first!=NodeHistory.SourceKey(config);

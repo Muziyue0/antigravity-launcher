@@ -12,37 +12,29 @@ public sealed class NodeRecord {
     public int Successes;public int? LatencyMs;public bool Legacy;
 }
 public sealed class NodeHistory {
-    readonly object sync=new object();readonly string path;List<NodeRecord> records;
-    public NodeHistory(string file){path=file;try{records=Util.Json.Deserialize<List<NodeRecord>>(File.ReadAllText(file))??new List<NodeRecord>();}catch{records=new List<NodeRecord>();}}
-    public static string SourceKey(string config){
-        string nodes=Util.Blocks(File.ReadAllText(config)).Replace("\r\n","\n").Trim();
-        using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(nodes))).Replace("-","");
-    }
-    NodeRecord Find(string source,string node,string model){
-        var row=records.FirstOrDefault(x=>x.Source==source&&x.Node==node&&x.Model==(model??""));
-        if(row==null){row=new NodeRecord{Source=source,Node=node,Model=model??"",Category="Untested"};records.Add(row);}return row;
-    }
-    void Save(){
-        string parent=Path.GetDirectoryName(path);Util.PrivateDirectory(parent);
-        // Keep a bounded local history; no raw responses, addresses, tokens, or proxy configuration.
-        records=records.OrderByDescending(x=>x.SuccessAt??x.CheckedAt??x.LatencyAt).Take(5000).ToList();
-        string temp=path+".tmp";File.WriteAllText(temp,Util.Json.Serialize(records),new UTF8Encoding(false));
-        if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
-    }
-    public NodeRecord Get(string source,string node,string model){lock(sync){var r=records.FirstOrDefault(x=>x.Source==source&&x.Node==node&&x.Model==(model??""));return r==null?null:Util.Json.Deserialize<NodeRecord>(Util.Json.Serialize(r));}}
-    public void Result(string source,string node,string model,string category,bool verified){lock(sync){
-        var r=Find(source,node,model);r.CheckedAt=DateTime.UtcNow.ToString("o");r.Category=category=="Success"&&!verified?"RoutingEvidenceMissing":category;
-        if(category=="Success"&&verified){r.SuccessAt=r.CheckedAt;r.Successes++;r.Legacy=false;}Save();
+    readonly object sync=new object(),disk=new object();readonly string path;List<NodeRecord> records;Dictionary<string,NodeRecord> index=new Dictionary<string,NodeRecord>();long revision,saved;int scheduled;
+    public long Revision {get{lock(sync)return revision;}}
+    public bool PersistenceHealthy=true;
+    static string Key(string source,string node,string model){return (source??"")+"\n"+(node??"")+"\n"+(model??"");}
+    static NodeRecord Copy(NodeRecord r){return new NodeRecord{Source=r.Source,Node=r.Node,Model=r.Model,Category=r.Category,CheckedAt=r.CheckedAt,SuccessAt=r.SuccessAt,DesktopAt=r.DesktopAt,LatencyAt=r.LatencyAt,Successes=r.Successes,LatencyMs=r.LatencyMs,Legacy=r.Legacy};}
+    void Reindex(){index.Clear();foreach(var r in records)index[Key(r.Source,r.Node,r.Model)]=r;}
+    public NodeHistory(string file){path=file;try{records=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<List<NodeRecord>>(File.ReadAllText(file))??new List<NodeRecord>();}catch{records=new List<NodeRecord>();}Reindex();}
+    public static string SourceKey(string config){string nodes=Util.Blocks(File.ReadAllText(config)).Replace("\r\n","\n").Trim();using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(nodes))).Replace("-","");}
+    NodeRecord Find(string source,string node,string model){NodeRecord r;string key=Key(source,node,model);if(!index.TryGetValue(key,out r)){r=new NodeRecord{Source=source,Node=node,Model=model??"",Category="Untested"};index[key]=r;records.Add(r);}return r;}
+    void Save(){revision++;if(scheduled==0){scheduled=1;Task.Run(async()=>{while(true){await Task.Delay(180).ConfigureAwait(false);Flush();lock(sync){if(saved==revision){scheduled=0;return;}}}});}}
+    public void Flush(){lock(disk){List<NodeRecord> snapshot;long target;lock(sync){target=revision;if(saved==target)return;snapshot=records.OrderByDescending(x=>x.SuccessAt??x.CheckedAt??x.LatencyAt).Take(5000).Select(Copy).ToList();}
+        try{Util.PrivateDirectory(Path.GetDirectoryName(path));string temp=path+".tmp";File.WriteAllText(temp,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(snapshot),new UTF8Encoding(false));if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);lock(sync){saved=target;PersistenceHealthy=true;}}catch{lock(sync){saved=target;PersistenceHealthy=false;}}
+        // New updates during a disk write must get their own flush, without holding the memory lock.
+
     }}
-    public void ImportLegacy(string source,string name,string model,string successAt){lock(sync){
-        DateTime time;if(String.IsNullOrEmpty(name)||!DateTime.TryParse(successAt,out time)||records.Any(x=>x.Source==source&&x.Node==name&&x.Model==(model??"")))return;
-        var r=Find(source,name,model);r.Legacy=true;r.Category="Legacy";r.SuccessAt=time.ToUniversalTime().ToString("o");Save();
-    }}
+    public List<NodeRecord> Snapshot(){lock(sync)return records.OrderByDescending(x=>x.SuccessAt??x.CheckedAt??x.LatencyAt).Take(5000).Select(Copy).ToList();}
+    public void ReplaceSnapshot(List<NodeRecord> rows){lock(sync){records=(rows??new List<NodeRecord>()).Select(Copy).ToList();Reindex();revision++;}}
+    public NodeRecord Get(string source,string node,string model){lock(sync){NodeRecord r;return index.TryGetValue(Key(source,node,model),out r)?Copy(r):null;}}
+    public void Result(string source,string node,string model,string category,bool verified){lock(sync){var r=Find(source,node,model);r.CheckedAt=DateTime.UtcNow.ToString("o");r.Category=category=="Success"&&!verified?"RoutingEvidenceMissing":category;if(category=="Success"&&verified){r.SuccessAt=r.CheckedAt;r.Successes++;r.Legacy=false;}Save();}}
+    public void ImportLegacy(string source,string name,string model,string successAt){lock(sync){DateTime time;if(String.IsNullOrEmpty(name)||!DateTime.TryParse(successAt,out time)||index.ContainsKey(Key(source,name,model)))return;var r=Find(source,name,model);r.Legacy=true;r.Category="Legacy";r.SuccessAt=time.ToUniversalTime().ToString("o");Save();}}
     public void Delay(string source,string node,int? milliseconds){lock(sync){var r=Find(source,node,"");r.LatencyMs=milliseconds;r.LatencyAt=DateTime.UtcNow.ToString("o");Save();}}
     public void Desktop(string source,string node,string model){lock(sync){Find(source,node,model).DesktopAt=DateTime.UtcNow.ToString("o");Save();}}
-    public List<string> Order(string source,IEnumerable<string> nodes,string model){lock(sync){
-        return nodes.Distinct().OrderByDescending(n=>{var r=records.FirstOrDefault(x=>x.Source==source&&x.Node==n&&x.Model==(model??""));return r==null?"":r.SuccessAt??"";},StringComparer.Ordinal).ToList();
-    }}
+    public List<string> Order(string source,IEnumerable<string> nodes,string model){lock(sync)return nodes.Distinct().OrderByDescending(n=>{NodeRecord r;return index.TryGetValue(Key(source,n,model),out r)?r.SuccessAt??"":"";},StringComparer.Ordinal).ToList();}
 }
 public static class NodeBatch {
     public static bool StopFor(string category){return category!="Success"&&category!="Region"&&category!="Network"&&category!="Timeout"&&category!="Canceled";}

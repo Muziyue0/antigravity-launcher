@@ -25,13 +25,14 @@ public static class Diagnostics {
 public sealed partial class MainForm {
     void SetupDiagnostics(){
         trayMenu.Items.Add("重新配置（需客户端退出）",null,(a,b)=>{
-            RestoreFromTray();if(busy){Write("请先保存并正常退出客户端，检测结束后再重新配置；不会强制退出。");return;}
+            RestoreFromTray();if(AgentRuntime.IsHost)return;if(busy){Write("请先保存并正常退出客户端，检测结束后再重新配置；不会强制退出。");return;}
             try{if(Bootstrap.EnsureConfigured(true)){
                 var saved=Util.LoadSettings();settings.AppPath=saved.AppPath;settings.CorePath=saved.CorePath;settings.ClashConfigPath=saved.ClashConfigPath;settings.CreateDesktopShortcut=saved.CreateDesktopShortcut;
                 Write("配置已保存，下次检测使用新路径。未修改 Clash 或系统代理。");
             }}catch{Write("重新配置未完成，请检查本地文件权限。");}
         });
         trayMenu.Items.Add("导出脱敏诊断报告",null,(a,b)=>{
+            if(AgentRuntime.IsHost){RestoreFromTray();return;}
             RestoreFromTray();using(var dialog=new SaveFileDialog{Filter="诊断报告|*.json",FileName="antigravity-diagnostic.json"})if(dialog.ShowDialog(this)==DialogResult.OK){
                 try{File.WriteAllText(dialog.FileName,Util.Json.Serialize(Diagnostics.Snapshot()));Write("已导出固定字段的脱敏诊断：不含路径、节点、IP、账号、Token 或原始日志。CLI 返回的 token 统计不等于计费总额。");}
                 catch{Write("诊断报告未保存，请检查目标目录权限。");}

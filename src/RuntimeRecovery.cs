@@ -81,6 +81,7 @@ public sealed partial class MainForm {
         intervalChoice.SelectedIndexChanged+=(a,b)=>{guardTimer.Interval=new[]{600000,1800000,3600000}[intervalChoice.SelectedIndex];if(periodic.Checked){guardTimer.Stop();guardTimer.Start();}};guardTimer.Interval=1800000;
         log.Top=190;log.Height=285;Controls.Add(recoverLive);Controls.Add(periodic);
         recoverLive.Click+=async(a,b)=>{
+            if(AgentRuntime.IsFrontend){if(MessageBox.Show(this,"将验证备用节点并重连已有模型连接，可能中断当前生成并消耗额度。是否继续？","恢复连接",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)await SendFrontend("recover");return;}
             if(recovering||!desktop)return;
             if(MessageBox.Show(this,"将并行验证最多 6 个备用节点，会消耗少量模型额度。通过后保持客户端打开，并重连它已有的 Google 模型连接。\n\n请先停止当前生成或等待任务结束；重连可能中断正在进行的模型请求。CLI 模型应与桌面选择一致。是否继续？","验证备用并重连",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
             await BeginRecovery(true);
@@ -89,13 +90,13 @@ public sealed partial class MainForm {
             if(periodic.Checked){Write("已开启定期真实模型检查，会消耗额度。仅明确地区拒绝触发自动备用验证；自动切换保留现有连接，需要时手动重连。");if(desktop)guardTimer.Start();}
             else{guardTimer.Stop();if(recovering&&!recoveryManual&&recoveryStop!=null)recoveryStop.Cancel();Write("定期模型检查已关闭；仍可手动验证备用并重连。");}
         };
-        guardTimer.Tick+=async(a,b)=>{if(desktop&&!recovering)await BeginRecovery(false);};
+        guardTimer.Tick+=async(a,b)=>{if(desktop&&!recovering&&!autoRecoveryStopped)await BeginRecovery(false);};
         trayMenu.Items.Add("使用中报错：验证备用并重连",null,(a,b)=>{RestoreFromTray();recoverLive.PerformClick();});
         FormClosed+=(a,b)=>{guardTimer.Stop();guardTimer.Dispose();};
     }
-    void StartRuntimeRecovery(){recoverLive.Enabled=true;model.Enabled=true;DashboardButtons(!dashboardBusy);if(periodic.Checked)guardTimer.Start();}
+    void StartRuntimeRecovery(){StartNetworkGuard();recoverLive.Enabled=true;model.Enabled=true;DashboardButtons(!dashboardBusy);if(periodic.Checked)guardTimer.Start();}
     async Task StopRuntimeRecovery(){
-        guardTimer.Stop();recoverLive.Enabled=false;
+        StopNetworkGuard();guardTimer.Stop();recoverLive.Enabled=false;
         if(recoveryStop!=null)recoveryStop.Cancel();
         try{await recoveryTask;}catch{}
     }
@@ -116,13 +117,14 @@ public sealed partial class MainForm {
             await Task.Run(()=>Util.VerifyCli());ct.ThrowIfCancellationRequested();
             Write((manual?"开始手动恢复":"开始定期检查")+"；客户端保持打开；CLI 模型"+(String.IsNullOrEmpty(probe.Model)?"为默认值，请与桌面保持一致。":"采用输入值。"));
             var progress=new Progress<ProbeEvent>(e=>{if(!IsDisposed&&!ct.IsCancellationRequested&&!String.IsNullOrEmpty(e.Text))Write("[备用 "+Fingerprint(e.Node)+"] "+e.Text);});
-            if(!manual){
+            if(!manual&&!transportRecovery){
+                if(!autoBudget.Reserve(1)){Write("自动模型检查已达预算上限，本轮跳过。");return;}
                 using(var current=await Task.Run(()=>NodeProbe.Check(probe,previous,progress,metrics,ct))){
                     ct.ThrowIfCancellationRequested();
                     if(current.Success){Write("定期 CLI 模型检查通过；这不保证桌面每次请求都成功。");return;}
                     if(current.Category!="Region"){
                         Write("定期检查："+ResultLabel(current.Category)+"；未自动切换。");
-                        if(current.Category!="Network"&&current.Category!="Timeout"){periodic.Checked=false;Write(Util.Explain(current.Category));}
+                        if(current.Category!="Network"&&current.Category!="Timeout"){periodic.Checked=false;autoRecoveryStopped=true;Write(Util.Explain(current.Category));}
                         return;
                     }
                 }
@@ -131,11 +133,12 @@ public sealed partial class MainForm {
             var nodes=(await live.Nodes(ct)).Where(n=>n!=previous).ToList();
             var preferred=Util.LastSuccessful(state);if(nodes.Remove(preferred))nodes.Insert(0,preferred);
             nodes=history.Order(activeHistorySource,nodes,probe.Model);
-            var batch=nodes.Take((int)candidateChoice.Value).ToList();
+            var batch=nodes.Take(manual?(int)candidateChoice.Value:6).ToList();
+            if(!manual&&!autoBudget.Reserve(batch.Count+1)){Write("自动恢复已达到每小时模型测试上限，保留连接；可在面板中手动恢复。");return;}
             if(batch.Count==0){Write("没有可用的备用候选；未切换、未修复。");return;}
             var race=await NodeRace.Run(batch,(int)parallelChoice.Value,(name,stop)=>NodeProbe.Check(probe,name,progress,metrics,stop),null,ct);losers=race.Cleanup;
             winner=race.Winner;
-            if(winner==null){Write(race.Fatal==null?"备用候选均未验证通过；保留原节点，未修复。":Util.Explain(race.Fatal.Category));if(race.Fatal!=null)periodic.Checked=false;return;}
+            if(winner==null){Write(race.Fatal==null?"备用候选均未验证通过；保留原节点，未修复。":Util.Explain(race.Fatal.Category));if(race.Fatal!=null){periodic.Checked=false;autoRecoveryStopped=true;}return;}
             ct.ThrowIfCancellationRequested();
             if(Util.ClientStatus(clientProcess)!=ClientLife.Alive)return;
             var oldIds=manual?await live.ModelConnectionIds(ct):new List<string>();
@@ -156,7 +159,7 @@ public sealed partial class MainForm {
             runtimeEvidenceReset=true;observedMain=false;observedBackend=false;confirm.Enabled=false;
             state.LastCliNode=node;state.LastCliAt=DateTime.UtcNow.ToString("o");state.LastModel=probe.Model;Util.SaveState(state);
             Write("备用节点及原代理端口上的真实 CLI 请求均已返回 AGY_OK；当前节点 ["+Fingerprint(node)+"]。客户端未关闭。");
-            Write(manual?(result.Reconnected?"已重连旧 Google 模型连接；请回客户端重试失败请求，收到真实回复后再确认。":"节点已切换，但部分旧连接未能重连。请重试；仍报错时保存并正常退出后重新检测。"):
+            Write(manual?(result.Reconnected?"已重连旧 Google 模型连接；请回客户端重试失败请求，等待真实回复。":"节点已切换，但部分旧连接未能重连。请重试；仍报错时保存并正常退出后重新检测。"):
                 "自动切换仅用于新连接，已有连接保留。若仍报错，请点击“使用中报错：验证备用并重连”。");
             tray.ShowBalloonTip(5000,"Antigravity 备用节点已验证",manual?"请回客户端重试失败请求，确认真实回复。":"新连接已切换；已有连接保留。仍报错可手动重连。",ToolTipIcon.Info);
         };

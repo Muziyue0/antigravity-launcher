@@ -57,7 +57,7 @@ public sealed partial class MainForm {
         var detected=PrismCompatibility.Detect(PrismCompatibility.DefaultDirectory);
         prismOption.Text="Obsidian Prism 兼容 · 下次启动生效";prismOption.Checked=!state.PrismBridgeDisabled;prismOption.Width=550;prismOption.Height=36;options.Controls.Add(prismOption);
         options.Controls.Add(new Label{Text=(detected.Installed?"已检测到 Obsidian Prism "+detected.Version:"未检测到完整的 Obsidian Prism 安装")+"。\n安装且启用兼容时，客户端携带随机本机调试桥参数，供插件加载美化。\n不会读取桥令牌、启动或重装插件；效果仍取决于 Prism 自己的守护进程。",AutoSize=true,Margin=new Padding(0,4,0,16)});
-        prismOption.CheckedChanged+=(a,b)=>{if(preview)return;state.PrismBridgeDisabled=!prismOption.Checked;try{Util.SaveState(state);Write("Prism 兼容偏好已保存；请保存并正常退出客户端后从本启动器重新进入，当前进程不受影响。");}catch{Write("Prism 偏好仅在本次启动器中生效，未能保存；当前客户端不受影响。");}};
+        prismOption.CheckedChanged+=(a,b)=>{if(preview)return;state.PrismBridgeDisabled=!prismOption.Checked;try{SavePreferences();Write("Prism 兼容偏好已保存；请保存并正常退出客户端后从本启动器重新进入，当前进程不受影响。");}catch{Write("Prism 偏好仅在本次启动器中生效，未能保存；当前客户端不受影响。");}};
     }
 }
 }
