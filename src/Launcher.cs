@@ -20,8 +20,8 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.12.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.12.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.12.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.12.1.0")]
 
 namespace AgyLauncher {
 public sealed class Settings {
@@ -34,7 +34,7 @@ public sealed class State {
     public string LastCliNode, LastDesktopNode, LastCliAt, LastDesktopAt;
     public string RoundKey, RoundStartedAt, LastModel;
     public List<string> RoundAttempted=new List<string>();
-    public int Parallelism=3,LaunchLimit=6; public bool QuickDefaultsApplied,DarkTheme;
+    public int Parallelism=3,LaunchLimit=6; public bool QuickDefaultsApplied,DarkTheme,PrismBridgeDisabled;
 }
 public sealed class ProbeResult {
     public string Category, Reply;
@@ -241,6 +241,8 @@ public static class Util {
         }finally{if(shortcut!=null)Marshal.FinalReleaseComObject(shortcut);if(shell!=null)Marshal.FinalReleaseComObject(shell);}
     }
     public static bool IsMainClient(string commandLine){
+        string normalized=(commandLine??"").Replace('\\','/');
+        if(normalized.IndexOf("/sidecar_sdk/register_loader.js",StringComparison.OrdinalIgnoreCase)>=0||normalized.IndexOf("/obsidian-prism/sidecars/daemon/main.mjs",StringComparison.OrdinalIgnoreCase)>=0)return false;
         return !Regex.IsMatch(commandLine??"","(?:^|\\s|\")--(?:type(?:=|\\s)|ms-enable-electron-run-as-node|run-as-node)",RegexOptions.IgnoreCase);
     }
     public static ClientLife ClientStatus(Process process){
@@ -407,7 +409,7 @@ public sealed partial class MainForm : Form {
         preview=trayPreview;
         Directory.CreateDirectory(Util.LogsRoot);logPath=Path.Combine(Util.LogsRoot,preview?"ui-test.log":"progress.log");
         settings=Util.LoadSettings();state=Util.LoadState();
-        Text="Antigravity 代理启动器 v1.12.0-beta.1";Size=new Size(840,620);MinimumSize=new Size(740,560);
+        Text="Antigravity 代理启动器 v1.12.1-beta.1";Size=new Size(840,620);MinimumSize=new Size(740,560);
         Font=new Font("Microsoft YaHei UI",10);StartPosition=FormStartPosition.CenterScreen;
         status.Text="每次启动重新验证；真实模型测试会消耗少量额度。";status.SetBounds(18,15,780,40);status.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;
         nodeInfo.Text="当前节点：尚未检测";nodeInfo.SetBounds(18,57,590,22);nodeInfo.AutoEllipsis=true;nodeInfo.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;Controls.Add(nodeInfo);
@@ -449,7 +451,7 @@ public sealed partial class MainForm : Form {
             Cleanup();
         };
         FormClosed+=(a,b)=>{tray.Visible=false;tray.Dispose();trayMenu.Dispose();if(applicationIcon!=null)applicationIcon.Dispose();};
-        Write("启动器 v1.12.0-beta.1 已就绪。仅使用独立代理，不修改 Clash 节点、系统代理、TUN 或订阅。每批最大候选数："+settings.MaxAttempts+"。");
+        Write("启动器 v1.12.1-beta.1 已就绪。仅使用独立代理，不修改 Clash 节点、系统代理、TUN 或订阅。每批最大候选数："+settings.MaxAttempts+"。");
         if(!preview&&settings.CreateDesktopShortcut){try{Util.InstallDesktopShortcut();Write("桌面快捷方式已安装或已存在。");}catch{Write("桌面快捷方式未安装：当前进程无写入权限或存在同名备份冲突。可从本目录直接启动。");}}
         Write("Google 条款页只代表未登录网页的地区识别，不等同于账号归属；真实模型请求才是最终检测。");
         if(preview){Text+="（托盘预览）";start.Enabled=false;login.Enabled=false;model.Enabled=false;resetRound.Enabled=false;parallelChoice.Enabled=false;Write("托盘界面测试模式：不会启动客户端、检测节点或更改桌面快捷方式。");}
@@ -600,6 +602,8 @@ public static class Program {
         if(args.Contains("--dashboard-ui-test"))return DashboardChecks.Ui();
         if(args.Contains("--community-test"))return CommunityChecks.Run().GetAwaiter().GetResult();
         if(args.Contains("--runtime-integration-test"))return RuntimeChecks.Run(true).GetAwaiter().GetResult();
+        if(args.Contains("--prism-child-fixture"))return PrismCompatibility.ChildFixture(args);
+        if(args.Contains("--prism-test"))return PrismCompatibility.RunChecks();
         if(args.Contains("--self-test"))return SelfTest();
         if(args.Contains("--batch-test"))return BatchTest().GetAwaiter().GetResult();
         if(args.Contains("--runtime-test"))return RuntimeChecks.Run(false).GetAwaiter().GetResult();

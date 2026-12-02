@@ -9,3 +9,5 @@
 Antigravity、Google、Clash 等名称归各自权利人所有，仅用于说明兼容对象。项目与上述厂商无官方关联或背书。公开版本图标由 `scripts/New-Icon.ps1` 生成，为本项目原创几何标记，不使用 Google 图标。历史本地版本使用的图标未导入公开仓库。
 
 项目本身采用 MIT License，第三方软件不会因本项目许可证而自动重新授权。
+
+可选 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 启动兼容：该项目采用 GPL-3.0，本启动器仅提供参数兼容，不捆绑或复制其代码、二进制，也不授予该项目新的许可。
