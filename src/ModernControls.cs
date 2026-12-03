@@ -5,32 +5,6 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 namespace AgyLauncher {
-public static class ModernTheme {
-    public static bool Dark;
-    public static Color Accent {get{return Dark?Color.FromArgb(149,139,255):Color.FromArgb(91,86,232);}}
-    public static Color Ink {get{return Dark?Color.FromArgb(232,235,247):Color.FromArgb(28,36,57);}}
-    public static Color Muted {get{return Dark?Color.FromArgb(155,164,186):Color.FromArgb(104,115,140);}}
-    public static Color Canvas {get{return Dark?Color.FromArgb(19,21,30):Color.FromArgb(246,247,251);}}
-    public static Color Surface {get{return Dark?Color.FromArgb(29,32,45):Color.White;}}
-    public static Color Line {get{return Dark?Color.FromArgb(49,54,74):Color.FromArgb(230,233,241);}}
-    public static Color Disabled {get{return Dark?Color.FromArgb(33,36,49):Color.FromArgb(240,242,247);}}
-    public static GraphicsPath Round(RectangleF r,float radius){float d=Math.Min(radius*2,Math.Min(r.Width,r.Height));var p=new GraphicsPath();p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.Right-d,r.Y,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.X,r.Bottom-d,d,d,90,90);p.CloseFigure();return p;}
-}
-public class ModernButton:Button {
-    bool hover,pressed;public bool Primary,PreviewEnabledStyle;
-    public ModernButton(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;Cursor=Cursors.Hand;UseVisualStyleBackColor=false;}
-    protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}protected override void OnMouseLeave(EventArgs e){hover=false;pressed=false;Invalidate();base.OnMouseLeave(e);}
-    protected override void OnMouseDown(MouseEventArgs e){pressed=true;Invalidate();base.OnMouseDown(e);}protected override void OnMouseUp(MouseEventArgs e){pressed=false;Invalidate();base.OnMouseUp(e);}
-    protected override void OnGotFocus(EventArgs e){Invalidate();base.OnGotFocus(e);}protected override void OnLostFocus(EventArgs e){Invalidate();base.OnLostFocus(e);}
-    protected override void OnPaint(PaintEventArgs e){
-        var g=e.Graphics;g.Clear(Parent==null?ModernTheme.Canvas:Parent.BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
-        var r=new RectangleF(1,1,Math.Max(1,Width-3),Math.Max(1,Height-3));
-        bool enabled=Enabled||PreviewEnabledStyle;
-        Color fill=!enabled?ModernTheme.Disabled:Primary?(pressed?Color.FromArgb(72,66,200):hover?Color.FromArgb(111,106,241):ModernTheme.Dark?Color.FromArgb(110,99,233):ModernTheme.Accent):(pressed?ModernTheme.Line:hover?ModernTheme.Disabled:ModernTheme.Surface);
-        using(var path=ModernTheme.Round(r,10))using(var brush=new SolidBrush(fill)){g.FillPath(brush,path);if(!Primary||Focused)using(var pen=new Pen(Focused?ModernTheme.Accent:ModernTheme.Line,1))g.DrawPath(pen,path);}
-        TextRenderer.DrawText(g,Text,Font,Rectangle.Round(r),!enabled?ModernTheme.Muted:Primary?Color.White:ModernTheme.Ink,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
-    }
-}
 public sealed class ModernSurface:Panel {
     public int Radius=16;public ModernSurface(){DoubleBuffered=true;BackColor=ModernTheme.Surface;SetStyle(ControlStyles.ResizeRedraw,true);}
     protected override void OnResize(EventArgs e){base.OnResize(e);if(Width<2||Height<2)return;using(var path=ModernTheme.Round(new RectangleF(0,0,Width,Height),Radius)){var old=Region;Region=new Region(path);if(old!=null)old.Dispose();}}
@@ -80,13 +54,6 @@ public sealed class ModernMenuRenderer:ToolStripProfessionalRenderer {
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){e.TextColor=e.Item.Enabled?ModernTheme.Ink:ModernTheme.Muted;base.OnRenderItemText(e);}
     protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){using(var p=new Pen(ModernTheme.Line))e.Graphics.DrawLine(p,8,e.Item.Height/2,e.Item.Width-8,e.Item.Height/2);}
 }
-public sealed class ModernTabs:Panel {
-    readonly FlowLayoutPanel nav=new FlowLayoutPanel{Dock=DockStyle.Top,Height=52,WrapContents=false,Padding=new Padding(2,3,0,0)};readonly Panel content=new Panel{Dock=DockStyle.Fill};readonly List<Panel> pages=new List<Panel>();readonly List<ModernButton> buttons=new List<ModernButton>();
-    public int PageCount {get{return pages.Count;}}public int SelectedIndex {get;private set;}
-    public ModernTabs(){DoubleBuffered=true;BackColor=ModernTheme.Canvas;nav.BackColor=ModernTheme.Canvas;Controls.Add(content);Controls.Add(nav);}
-    public void AddPage(string title,Panel page){int index=pages.Count;var button=new ModernButton{Text=title,Width=140,Height=38,Margin=new Padding(0,0,10,0)};button.Click+=(a,b)=>SelectPage(index);buttons.Add(button);nav.Controls.Add(button);page.Dock=DockStyle.Fill;pages.Add(page);content.Controls.Add(page);SelectPage(0);}
-    public void SelectPage(int index){if(index<0||index>=pages.Count)throw new ArgumentOutOfRangeException();SelectedIndex=index;for(int i=0;i<pages.Count;i++){pages[i].Visible=i==index;buttons[i].Primary=i==index;buttons[i].Invalidate();}pages[index].BringToFront();}
-}
 public static class ModernChrome {
     [DllImport("user32.dll")]static extern bool ReleaseCapture();[DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
     public static void Attach(MainForm form){form.FormBorderStyle=FormBorderStyle.None;var bar=new Panel{Dock=DockStyle.Top,Height=38,BackColor=ModernTheme.Canvas,Padding=new Padding(22,0,10,0)};
@@ -106,9 +73,10 @@ public sealed partial class MainForm {
         var normal=new DataGridViewCellStyle(nodeGrid.DefaultCellStyle){BackColor=ModernTheme.Surface,ForeColor=ModernTheme.Ink,SelectionBackColor=dark?Color.FromArgb(54,49,85):Color.FromArgb(237,235,255),SelectionForeColor=ModernTheme.Ink};
         nodeGrid.DefaultCellStyle=normal;nodeGrid.RowsDefaultCellStyle=new DataGridViewCellStyle(normal);nodeGrid.AlternatingRowsDefaultCellStyle=new DataGridViewCellStyle(normal){BackColor=dark?Color.FromArgb(33,36,49):Color.FromArgb(250,251,254)};
         foreach(DataGridViewRow row in nodeGrid.Rows){row.DefaultCellStyle.ForeColor=ModernTheme.Ink;row.DefaultCellStyle.BackColor=row.Index%2==0?ModernTheme.Surface:nodeGrid.AlternatingRowsDefaultCellStyle.BackColor;}
+        ApplyHistoryTheme();
         trayMenu.BackColor=ModernTheme.Surface;trayMenu.ForeColor=ModernTheme.Ink;trayMenu.Renderer=new ModernMenuRenderer();foreach(ToolStripItem item in trayMenu.Items)item.ForeColor=ModernTheme.Ink;Invalidate(true);
     }
-    static void ApplyThemeTo(Control c){
+    internal static void ApplyThemeTo(Control c){
         bool surface=c is ModernSurface||c is ModernField||c is ModernNumber||c is ModernSlider||c is ModernChoice||c is TextBox;
         if(c is Form||c is ModernTabs)c.BackColor=ModernTheme.Canvas;else c.BackColor=surface?ModernTheme.Surface:c.Parent==null?ModernTheme.Canvas:c.Parent.BackColor;
         c.ForeColor=c is Label&&c.Font.Size<11&&!c.Font.Bold?ModernTheme.Muted:ModernTheme.Ink;
@@ -125,6 +93,7 @@ public sealed partial class MainForm {
         int hit=top?(left?13:right?14:12):bottom?(left?16:right?17:15):left?10:right?11:0;if(hit!=0)m.Result=(IntPtr)hit;
     }
     void PaintModernCell(object sender,DataGridViewCellPaintingEventArgs e){
+        if(e.RowIndex>=0&&e.ColumnIndex==0){e.PaintBackground(e.ClipBounds,true);int size=16;var r=new Rectangle(e.CellBounds.X+(e.CellBounds.Width-size)/2,e.CellBounds.Y+(e.CellBounds.Height-size)/2,size,size);bool selected=Convert.ToBoolean(e.Value??false);using(var p=ModernTheme.Round(r,4))using(var brush=new SolidBrush(selected?ModernTheme.Accent:ModernTheme.Surface))using(var pen=new Pen(selected?ModernTheme.Accent:ModernTheme.Muted)){e.Graphics.FillPath(brush,p);e.Graphics.DrawPath(pen,p);}if(selected)using(var pen=new Pen(Color.White,1.8f)){e.Graphics.DrawLines(pen,new[]{new Point(r.X+3,r.Y+8),new Point(r.X+7,r.Y+12),new Point(r.X+13,r.Y+4)});}e.Handled=true;return;}
         if(e.RowIndex<0||e.ColumnIndex!=nodeGrid.Columns["Result"].Index)return;
         e.PaintBackground(e.ClipBounds,true);string text=Convert.ToString(e.FormattedValue);bool good=text.Contains("已验证"),pending=text.Contains("中")||text.Contains("尚未");
         Color color=good?(ModernTheme.Dark?Color.FromArgb(125,222,184):Color.FromArgb(26,135,100)):pending?ModernTheme.Muted:ModernTheme.Dark?Color.FromArgb(246,198,132):Color.FromArgb(191,118,37),fill=good?(ModernTheme.Dark?Color.FromArgb(26,61,51):Color.FromArgb(231,247,239)):pending?ModernTheme.Disabled:ModernTheme.Dark?Color.FromArgb(65,46,30):Color.FromArgb(255,245,229);

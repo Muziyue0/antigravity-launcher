@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot 'dist' }
 $outputRoot = [IO.Path]::GetFullPath($OutputDirectory)
-$version = 'v2.0.0-beta.3'
+$version = 'v2.1.0-beta.1'
 $versionRoot = Join-Path $outputRoot "版本\$version"
 New-Item -ItemType Directory -Path $versionRoot,(Join-Path $outputRoot '共享') -Force | Out-Null
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -13,7 +13,7 @@ $common = @('/nologo','/target:winexe','/platform:x64','/codepage:65001','/optim
 $sources = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src') -Filter '*.cs' | Where-Object {$_.Name -ne 'Entry.cs'} | ForEach-Object {$_.FullName}
 & $compiler @common '/r:System.Net.Http.dll' '/r:System.Management.dll' ('/out:'+(Join-Path $versionRoot 'Antigravity启动器.exe')) @sources
 if ($LASTEXITCODE -ne 0) { throw '主程序编译失败。' }
-& $compiler @common ('/out:'+(Join-Path $outputRoot 'Antigravity代理.exe')) (Join-Path $projectRoot 'src\Entry.cs')
+& $compiler @common ('/out:'+(Join-Path $outputRoot 'Antigravity代理.exe')) (Join-Path $projectRoot 'src\Entry.cs') (Join-Path $projectRoot 'src\ThemePrimitives.cs') (Join-Path $projectRoot 'src\ThemedDialog.cs')
 if ($LASTEXITCODE -ne 0) { throw '固定入口编译失败。' }
 '{"layout":1}' | Set-Content -LiteralPath (Join-Path $versionRoot 'layout.json') -Encoding UTF8
 $release = [ordered]@{Version=$version;RelativeExe="版本\$version\Antigravity启动器.exe";Sha256=(Get-FileHash -LiteralPath (Join-Path $versionRoot 'Antigravity启动器.exe') -Algorithm SHA256).Hash}

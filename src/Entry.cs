@@ -25,6 +25,6 @@ public static class StableEntry {
             string exe=Resolve(root,release);bool configure=Array.IndexOf(args,"--configure")>=0;bool show=Array.IndexOf(args,"--show")>=0||configure;
             Process.Start(new ProcessStartInfo(exe,show?"--show"+(configure?" --configure":""):"--launch --start-ticks="+entered){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)});
             return 0;
-        }catch(Exception e){MessageBox.Show("启动未完成："+e.Message+"\n\n请使用一键整理安装程序检查安装；不要移动版本目录中的单个 exe。","Antigravity 代理启动",MessageBoxButtons.OK,MessageBoxIcon.Warning);return 1;}
+        }catch(Exception e){AgyLauncher.ThemedDialog.Show("启动未完成："+e.Message+"\n\n请使用一键整理安装程序检查安装；不要移动版本目录中的单个 exe。","Antigravity 代理启动",MessageBoxButtons.OK,MessageBoxIcon.Warning);return 1;}
     }
 }

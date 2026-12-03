@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 namespace AgyLauncher {
 public static class Bootstrap {
-    public const string Version="2.0.0-beta.3";
+    public const string Version="2.1.0-beta.1";
     public static string StoreRoot(string installRoot){
         string configured=Environment.GetEnvironmentVariable("AGY_LAUNCHER_DATA");
         if(!String.IsNullOrWhiteSpace(configured)){
@@ -130,6 +130,7 @@ public sealed class SetupForm:Form {
                 if(!File.Exists(Path.Combine(Util.CliRoot,"agy.exe"))){message.Text="请先下载官方 CLI，然后保存。";return;}Util.VerifyCli();Bootstrap.Save(chosen);DialogResult=DialogResult.OK;Close();
             }catch(InvalidOperationException e){message.Text=e.Message;}catch{message.Text="配置未保存，请检查选定文件和本地权限。";}
         };
+        ThemedWindow.Attach(this);
         FormClosing+=(a,b)=>{if(stop!=null){b.Cancel=true;stop.Cancel();message.Text="正在取消下载，请等待清理后关闭。";}};
     }
     void AddPath(string title,TextBox box,string value,int y,string filter){

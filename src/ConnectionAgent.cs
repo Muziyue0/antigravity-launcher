@@ -76,7 +76,7 @@ public static class AgentRuntime {
                     try{Application.Run(form);}finally{wait.Unregister(null);shutdownWait.Unregister(null);}
                 }
             }return 0;
-        }catch{MessageBox.Show("连接后台未能启动。请打开现有托盘面板查看状态，或保存工作后退出旧版再重试。未修改系统代理。","Antigravity 连接助手");return 1;}
+        }catch{ThemedDialog.Show("连接后台未能启动。请打开现有托盘面板查看状态，或保存工作后退出旧版再重试。未修改系统代理。","Antigravity 连接助手");return 1;}
     }
     public static int RunHost(){
         bool created;using(var single=new Mutex(true,@"Local\AgyAgent-"+Identity,out created)){
@@ -159,7 +159,7 @@ public sealed partial class MainForm {
             var view=await AgentRuntime.Send(new AgentCommand{Kind="snapshot",Revision=frontendRevision});if(IsDisposed||!view.Changed)return;frontendRevision=view.Revision;
             busy=view.Busy;desktop=view.Desktop;recovering=view.Recovering;dashboardBusy=view.Batch;status.Text=view.Status;nodeInfo.Text=view.Node;batchCard.Text=view.BatchText;
             if(frontendFirst){frontendFirst=false;if(!model.Focused)model.Text=view.Model??"";}
-            if(view.Log!=null){pendingLog.Clear();log.Text=view.Log;log.SelectionStart=log.TextLength;log.ScrollToCaret();}
+            if(view.Log!=null){pendingLog.Clear();bool following=logHost==null||logHost.Following;int line=logHost==null?0:logHost.FirstLine;log.Text=view.Log;if(following){log.SelectionStart=log.TextLength;log.ScrollToCaret();}else logHost.ScrollTo(line);}
             if(frontendHistory!=view.HistoryRevision||dashboardSource!=view.Source||!dashboardNodes.SequenceEqual(view.Nodes??new List<string>())){
                 frontendHistory=view.HistoryRevision;history.ReplaceSnapshot(view.History);dashboardNodes=view.Nodes??new List<string>();dashboardSource=view.Source??"";gridDirty=true;
             }
@@ -178,7 +178,7 @@ public sealed partial class MainForm {
     Task FrontendBatch(bool delay,bool verify,bool all){
         var selected=SelectedNodeNames();
         if(verify&&!all&&selected.Count==0){Write("请选择需要验证的节点；支持 Ctrl / Shift 多选。");return Task.FromResult(0);}
-        if(verify&&MessageBox.Show(this,"将验证 "+(all?dashboardNodes.Count:selected.Count)+" 个节点，会消耗模型额度。并发 "+parallelChoice.Value+"，首个账号、登录或额度错误会停止队列。是否继续？","真实模型批测",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return Task.FromResult(0);
+        if(verify&&ThemedDialog.Show(this,"将验证 "+(all?dashboardNodes.Count:selected.Count)+" 个节点，会消耗模型额度。并发 "+parallelChoice.Value+"，首个账号、登录或额度错误会停止队列。是否继续？","真实模型批测",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return Task.FromResult(0);
         return SendFrontend(delay?"latency":verify?all?"models-all":"models":"refresh",selected);
     }
 }

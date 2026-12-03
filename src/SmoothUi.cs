@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -20,7 +20,7 @@ public sealed partial class MainForm {
         typeof(DataGridView).GetProperty("DoubleBuffered",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(nodeGrid,true,null);
         smoothTimer.Tick+=(a,b)=>{if(AgentRuntime.IsHost){gridDirty=false;pendingLog.Clear();return;}if(!Visible)return;
             if(pendingLog.Length>0){log.AppendText(pendingLog.ToString());pendingLog.Clear();if(log.TextLength>131072)log.Text=log.Text.Substring(log.TextLength-65536);}
-            if(gridDirty){gridDirty=false;RenderNodeGrid();}};smoothTimer.Start();FormClosed+=(a,b)=>{smoothTimer.Stop();smoothTimer.Dispose();};
+            if(gridDirty){gridDirty=false;RenderNodeGrid();}UpdatePageState();};smoothTimer.Start();FormClosed+=(a,b)=>{smoothTimer.Stop();smoothTimer.Dispose();};
     }
     void QueueLog(string s){string line=DateTime.Now.ToString("HH:mm:ss")+"  "+s+Environment.NewLine;status.Text=s;logRevision++;
         recentLog.Append(line);if(recentLog.Length>65536)recentLog.Remove(0,recentLog.Length-49152);

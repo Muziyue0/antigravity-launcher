@@ -81,9 +81,9 @@ public sealed partial class MainForm {
         intervalChoice.SelectedIndexChanged+=(a,b)=>{guardTimer.Interval=new[]{600000,1800000,3600000}[intervalChoice.SelectedIndex];if(periodic.Checked){guardTimer.Stop();guardTimer.Start();}};guardTimer.Interval=1800000;
         log.Top=190;log.Height=285;Controls.Add(recoverLive);Controls.Add(periodic);
         recoverLive.Click+=async(a,b)=>{
-            if(AgentRuntime.IsFrontend){if(MessageBox.Show(this,"将验证备用节点并重连已有模型连接，可能中断当前生成并消耗额度。是否继续？","恢复连接",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)await SendFrontend("recover");return;}
+            if(AgentRuntime.IsFrontend){if(ThemedDialog.Show(this,"将验证备用节点并重连已有模型连接，可能中断当前生成并消耗额度。是否继续？","恢复连接",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)await SendFrontend("recover");return;}
             if(recovering||!desktop)return;
-            if(MessageBox.Show(this,"将并行验证最多 6 个备用节点，会消耗少量模型额度。通过后保持客户端打开，并重连它已有的 Google 模型连接。\n\n请先停止当前生成或等待任务结束；重连可能中断正在进行的模型请求。CLI 模型应与桌面选择一致。是否继续？","验证备用并重连",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+            if(ThemedDialog.Show(this,"将并行验证最多 6 个备用节点，会消耗少量模型额度。通过后保持客户端打开，并重连它已有的 Google 模型连接。\n\n请先停止当前生成或等待任务结束；重连可能中断正在进行的模型请求。CLI 模型应与桌面选择一致。是否继续？","验证备用并重连",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
             await BeginRecovery(true);
         };
         periodic.CheckedChanged+=(a,b)=>{

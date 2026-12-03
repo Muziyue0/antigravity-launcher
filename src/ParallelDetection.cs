@@ -122,7 +122,7 @@ public sealed partial class MainForm {
         if(AgentRuntime.IsHost)tray.ShowBalloonTip(2500,"正在后台验证节点","真实模型检测会消耗少量额度；可从托盘打开工作台查看或取消。",ToolTipIcon.Info);
         Toggle(true);cts=new CancellationTokenSource();var ct=cts.Token;var counts=new Dictionary<string,int>();var metrics=new ProbeMetrics();string source="";
         var budget=new WaitPolicy(ct,WaitPolicy.EntryStart());ct=budget.Token;
-        var countdown=new System.Windows.Forms.Timer{Interval=250};countdown.Tick+=(a,b)=>{if(!desktop){Text="Antigravity v2.0.0-beta.3 · 已等待 "+((int)budget.ElapsedSeconds)+" 秒";if(budget.Notify30Seconds())Write("已等待 30 秒，继续验证；单个模型请求最多 60 秒。等待较久不代表节点不可用，可随时取消。");}};countdown.Start();
+        var countdown=new System.Windows.Forms.Timer{Interval=250};countdown.Tick+=(a,b)=>{if(!desktop){Text="Antigravity v2.1.0-beta.1 · 已等待 "+((int)budget.ElapsedSeconds)+" 秒";if(budget.Notify30Seconds())Write("已等待 30 秒，继续验证；单个模型请求最多 60 秒。等待较久不代表节点不可用，可随时取消。");}};countdown.Start();
         int generation=++runGeneration;Task loserCleanup=Task.FromResult(0);NodeOutcome winner=null;ProxySession discovery=null;bool selected=false;
         Func<Task> run=async()=>{
             if(await QuickCheckRunning(ct))return;ct.ThrowIfCancellationRequested();
@@ -169,7 +169,7 @@ public sealed partial class MainForm {
             winner=race.Winner;RememberNode(source,winner.Node,settings.Model,"Success",winner.Success);await Task.Run(()=>history.Flush());if(!history.PersistenceHealthy)Write("CLI 已通过，但本机历史无法保存；下次可能无法优先选择成功节点，请检查用户数据目录权限。");activeHistorySource=source;proxy=winner.TakeSession();node=winner.Node;
             if(proxy==null)throw new InvalidOperationException("获胜节点的代理所有权未取得，未启动客户端。");
             selected=true;
-            countdown.Stop();Text="Antigravity v2.0.0-beta.3 · 节点已验证，正在启动";
+            countdown.Stop();Text="Antigravity v2.1.0-beta.1 · 节点已验证，正在启动";
             ct=cts.Token;
             nodeInfo.Text="当前代理节点："+Regex.Replace(node,"[\\r\\n\\t]"," ");
             state.LastCliNode=node;state.LastCliAt=DateTime.UtcNow.ToString("o");state.RoundAttempted.Clear();state.RoundKey=null;Util.SaveState(state);start.Text="检测并启动";
@@ -179,7 +179,7 @@ public sealed partial class MainForm {
             var psi=PrismCompatibility.DesktopStart(settings,proxy.Proxy,prismBridge);
             if(prismBridge)Write("已为已安装的 Obsidian Prism 添加随机本机调试桥参数；美化加载由插件守护进程负责，尚未确认注入成功。");
             clientProcess=Process.Start(psi);if(clientProcess==null)throw new InvalidOperationException("未取得客户端主进程句柄。");
-            Text="Antigravity 代理启动器 v2.0.0-beta.3";
+            Text="Antigravity 代理启动器 v2.1.0-beta.1";
             desktop=true;trayStatus.Text="状态：独立代理运行中";cancel.Enabled=false;desktopStart=DateTime.UtcNow;
             Write("已在 "+budget.ElapsedSeconds.ToString("F1")+" 秒发出客户端启动请求；窗口实际显示速度取决于本机。CLI 成功已自动记录，无需手动确认。");
             StartRuntimeRecovery();
@@ -194,7 +194,7 @@ public sealed partial class MainForm {
             await StopRuntimeRecovery();
             try{await loserCleanup;}catch{}
             if(discovery!=null)await Task.Run(()=>discovery.Dispose());
-            countdown.Stop();countdown.Dispose();Text="Antigravity 代理启动器 v2.0.0-beta.3";
+            countdown.Stop();countdown.Dispose();Text="Antigravity 代理启动器 v2.1.0-beta.1";
             if(winner!=null)winner.Dispose();
             if(counts.Count>0)Write("本次结果："+String.Join("；",counts.Select(x=>ResultLabel(x.Key)+" "+x.Value))+"；CLI 检测尝试 "+metrics.CliCalls+" 次。");
             if(AgentRuntime.IsHost&&!selected&&!exitRequested)tray.ShowBalloonTip(5000,"尚未启动 Antigravity","未找到已验证连接或本轮已停止；点击通知打开工作台查看详情。",ToolTipIcon.Warning);
