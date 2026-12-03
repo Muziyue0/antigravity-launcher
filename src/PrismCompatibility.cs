@@ -20,10 +20,10 @@ public static class PrismCompatibility {
         }catch{}return result;
     }
     public static bool Enabled(PrismInstallation plugin,bool disabled){return plugin!=null&&plugin.Installed&&!disabled;}
-    public static ProcessStartInfo DesktopStart(Settings settings,string proxy,bool prismBridge){
+    public static ProcessStartInfo DesktopStart(Settings settings,string proxy,bool prismBridge,bool remoteOriginalNetwork=false){
         Uri endpoint;if(!Uri.TryCreate(proxy,UriKind.Absolute,out endpoint)||endpoint.Scheme!="http"||!endpoint.IsLoopback||endpoint.UserInfo!=""||endpoint.AbsolutePath!="/"||endpoint.Query!=""||endpoint.Fragment!="")throw new InvalidOperationException("客户端启动只接受独立的本机 HTTP 代理地址。");
         var psi=new ProcessStartInfo(settings.AppPath,"--proxy-server="+proxy+(prismBridge?" "+BridgeFlag:"")){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(settings.AppPath)};
-        Util.SetProxy(psi,proxy);psi.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");return psi;
+        Util.SetProxy(psi,proxy);RemoteRouting.Apply(psi,remoteOriginalNetwork);psi.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");return psi;
     }
     public static int ChildFixture(string[] args){
         string proxy="http://127.0.0.1:18483";
@@ -48,6 +48,7 @@ public static class PrismCompatibility {
         tests["compatibilityPreferencePersists"]=Util.Json.Deserialize<State>(Util.Json.Serialize(new State{PrismBridgeDisabled=true})).PrismBridgeDisabled;
         start.Arguments+=" --prism-child-fixture";start.CreateNoWindow=true;
         using(var job=new Job())using(var child=Process.Start(start)){job.Add(child);tests["childReceivesBridgeAndProxyEnvironment"]=child.WaitForExit(5000)&&child.ExitCode==0;}
+        RemoteRouting.Checks(tests);
         File.WriteAllText(Path.Combine(Util.ReportRoot,"prism-test.json"),Util.Json.Serialize(tests));return tests.Values.All(x=>x)?0:1;
     }
 }

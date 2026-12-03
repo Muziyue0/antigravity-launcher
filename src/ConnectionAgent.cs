@@ -16,7 +16,7 @@ using System.Windows.Forms;
 namespace AgyLauncher {
 public sealed class AgentCommand {
     public string Kind,Model,Revision;public List<string> Nodes;public int Parallelism,LatencyParallelism,LaunchLimit,Interval;
-    public bool Dark,PrismDisabled,Periodic;
+    public bool Dark,PrismDisabled,Periodic,RemoteOriginalNetwork;
 }
 public sealed class AgentView {
     public bool Ok=true,Changed,Busy,Desktop,Recovering,Batch;public string Revision,Status,Node,Source,Log,Model,BatchText;public Dictionary<string,object> Diagnostic;
@@ -120,7 +120,7 @@ public sealed partial class MainForm {
         if(command.Kind=="diagnostics")return new AgentView{Diagnostic=Diagnostics.Snapshot()};
         if(command.Kind=="fixture-exit"&&Environment.GetEnvironmentVariable("AGY_AGENT_FIXTURE")=="1"&&!busy&&!dashboardBusy){BeginInvoke(new Action(()=>RequestExit()));return new AgentView();}
         if(command.Kind=="preferences"){
-            state.Parallelism=Math.Max(1,Math.Min(12,command.Parallelism));state.LatencyParallelism=Math.Max(1,Math.Min(32,command.LatencyParallelism));state.LaunchLimit=Math.Max(1,Math.Min(500,command.LaunchLimit));state.DarkTheme=command.Dark;state.PrismBridgeDisabled=command.PrismDisabled;
+            state.Parallelism=Math.Max(1,Math.Min(12,command.Parallelism));state.LatencyParallelism=Math.Max(1,Math.Min(32,command.LatencyParallelism));state.LaunchLimit=Math.Max(1,Math.Min(500,command.LaunchLimit));state.DarkTheme=command.Dark;state.PrismBridgeDisabled=command.PrismDisabled;state.RemoteOriginalNetwork=command.RemoteOriginalNetwork;remoteRouteOption.Checked=state.RemoteOriginalNetwork;
             state.LastModel=(command.Model??"").Length>200?"":command.Model??"";model.Text=state.LastModel;parallelChoice.Value=state.Parallelism;latencyChoice.Value=state.LatencyParallelism;candidateChoice.Value=state.LaunchLimit;
             periodic.Checked=command.Periodic;intervalChoice.SelectedIndex=Math.Max(0,Math.Min(2,command.Interval));Util.SaveState(state);
         }else if(command.Kind=="cancel"){
@@ -169,9 +169,9 @@ public sealed partial class MainForm {
     }
     void QueuePreferences(){if(!frontendFirst)preferencesDirty=true;}
     internal async Task SendFrontend(string kind,List<string> nodes=null){
-        var cmd=new AgentCommand{Kind=kind,Nodes=nodes,Model=model.Text.Trim(),Parallelism=(int)parallelChoice.Value,LatencyParallelism=(int)latencyChoice.Value,LaunchLimit=(int)candidateChoice.Value,Dark=state.DarkTheme,PrismDisabled=state.PrismBridgeDisabled,Periodic=periodic.Checked,Interval=intervalChoice.SelectedIndex};
+        var cmd=new AgentCommand{Kind=kind,Nodes=nodes,Model=model.Text.Trim(),Parallelism=(int)parallelChoice.Value,LatencyParallelism=(int)latencyChoice.Value,LaunchLimit=(int)candidateChoice.Value,Dark=state.DarkTheme,PrismDisabled=state.PrismBridgeDisabled,RemoteOriginalNetwork=state.RemoteOriginalNetwork,Periodic=periodic.Checked,Interval=intervalChoice.SelectedIndex};
         await frontendCommands.WaitAsync();try{
-            if(kind!="preferences")await AgentRuntime.Send(new AgentCommand{Kind="preferences",Model=cmd.Model,Parallelism=cmd.Parallelism,LatencyParallelism=cmd.LatencyParallelism,LaunchLimit=cmd.LaunchLimit,Dark=cmd.Dark,PrismDisabled=cmd.PrismDisabled,Periodic=cmd.Periodic,Interval=cmd.Interval});
+            if(kind!="preferences")await AgentRuntime.Send(new AgentCommand{Kind="preferences",Model=cmd.Model,Parallelism=cmd.Parallelism,LatencyParallelism=cmd.LatencyParallelism,LaunchLimit=cmd.LaunchLimit,Dark=cmd.Dark,PrismDisabled=cmd.PrismDisabled,RemoteOriginalNetwork=cmd.RemoteOriginalNetwork,Periodic=cmd.Periodic,Interval=cmd.Interval});
             var result=await AgentRuntime.Send(cmd);if(!result.Ok&&!IsDisposed)status.Text=result.Status;frontendRevision=null;
         }catch{if(!IsDisposed)status.Text="未能通知连接后台，请稍后重试。";}finally{frontendCommands.Release();}
     }
